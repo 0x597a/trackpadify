@@ -27,6 +27,8 @@ jobs:
             git log -1 --format=%B "$HEAD" | pnpm exec commitlint
           fi
       - run: pnpm check
+      - run: pnpm exec playwright install chromium --no-shell
+      - run: pnpm test:browser
       - name: Verify the committed extension matches the build
         run: |
           git diff --exit-code -- extension/

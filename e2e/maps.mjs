@@ -1,0 +1,65 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+const dir = resolve('extension');
+const context = await chromium.launchPersistentContext('', {
+  channel: 'chromium',
+  headless: true,
+  args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+});
+try {
+  const page = await context.newPage();
+  // Intercept navigation locally. Never send test events or requests to Google.
+  await page.route('**/*', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html>
+ <style>body{margin:0}canvas,#overlay{position:absolute;inset:0;width:900px;height:650px}
+ aside{position:absolute;width:150px;height:400px;overflow:auto}</style>
+ <canvas class="unknown"></canvas><div id="overlay"></div>
+ <aside role="feed"><div style="height:2000px">Results</div></aside>
+ <script>
+ window.trace=[];
+ for (const name of ['mousedown','mousemove','mouseup','wheel']) {
+   window.addEventListener(name,e=>window.trace.push([name,e.clientX,e.clientY]),true);
+ }
+ </script>`,
+    }),
+  );
+  for (const url of [
+    'https://www.google.com.tw/maps/',
+    'https://maps.google.co.jp/',
+    'https://www.google.de/maps?hl=de',
+    'https://google.co.uk/maps',
+  ]) {
+    await page.goto(url);
+    await page.mouse.move(350, 350);
+    await page.evaluate(() => {
+      window.trace = [];
+    });
+    // A burst of small pixel deltas should move the map and never reach native zoom.
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 4);
+    await page.waitForFunction(() => window.trace.some((e) => e[0] === 'mouseup'), null, {
+      timeout: 5000,
+    });
+    const trace = await page.evaluate(() => window.trace);
+    assert.equal(trace.filter((e) => e[0] === 'wheel').length, 0, url);
+    assert.equal(trace.filter((e) => e[0] === 'mousedown').length, 1, url);
+    assert.deepEqual(trace.at(-1), ['mouseup', 350, 302], url);
+    await page.mouse.move(80, 100);
+    await page.mouse.wheel(0, 60);
+    await page.waitForFunction(() => document.querySelector('aside').scrollTop > 0, null, {
+      timeout: 3000,
+    });
+    console.log('panning and sidebar OK', url);
+  }
+  await page.goto('https://www.google.com.tw/search?q=maps');
+  await page.mouse.move(350, 350);
+  await page.mouse.wheel(0, 90);
+  await page.waitForFunction(() => window.trace.some((e) => e[0] === 'wheel'), null, {
+    timeout: 3000,
+  });
+  assert.equal(await page.evaluate(() => window.trace.some((e) => e[0] === 'mousedown')), false);
+} finally {
+  await context.close();
+}

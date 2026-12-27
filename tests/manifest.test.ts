@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import manifest from '../extension/manifest.json' with { type: 'json' };
+import domains from '../src/sites/google-domains.json' with { type: 'json' };
 import { sites } from '../src/sites/index.ts';
 
 await test('each site has one independent content script with scoped matches', () => {
@@ -24,11 +25,26 @@ await test('each site has one independent content script with scoped matches', (
   }
 });
 await test('Google Maps is limited to Maps URLs and starts before page listeners', () => {
-  assert.deepEqual(sites['google-maps'].matches, [
-    'https://www.google.com/maps/*',
-    'https://www.google.com.tw/maps/*',
-    'https://maps.google.com/*',
-  ]);
+  const matches = new Set(sites['google-maps'].matches);
+  assert.ok(domains.length >= 187);
+  for (const name of [
+    'google.com',
+    'google.com.tw',
+    'google.co.uk',
+    'google.co.jp',
+    'google.de',
+    'google.com.au',
+  ])
+    assert.ok(domains.includes(name));
+  assert.equal(matches.size, domains.length * 7);
+  for (const domain of domains) {
+    assert.match(domain, /^google\.(?:(?:com|co)\.)?[a-z]{2,3}$/);
+    assert.ok(matches.has(`https://maps.${domain}/*`));
+    for (const host of [domain, 'www.' + domain]) {
+      for (const path of ['/maps', '/maps/*', '/maps?*'])
+        assert.ok(matches.has(`https://${host}${path}`));
+    }
+  }
   assert.equal(
     manifest.content_scripts.find((item) => item.js.includes('content-scripts/google-maps.js'))
       ?.run_at,

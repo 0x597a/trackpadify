@@ -141,7 +141,7 @@ for (const [name, value] of Object.entries({
   lines: { deltaMode: 1 },
   drag: { buttons: 1 },
   handled: { defaultPrevented: true },
-  locked: { cancelable: false },
+
   idle: { deltaX: 0, deltaY: 0 },
 }))
   await test(name, async () => assert.deepEqual(await wheel(value), []));
@@ -166,8 +166,10 @@ await test('discard residual movement between gestures', async () => {
   );
 });
 
-await test('a second drag releases the previous one first', async () => {
-  const events = (await wheel([{ deltaX: 40 }, { deltaX: 80 }])).filter(Array.isArray);
+await test('a separate gesture releases the previous drag first', async () => {
+  const events = (await wheel([{ deltaX: 40 }, { deltaX: 80, timeStamp: 300 }])).filter(
+    Array.isArray,
+  );
   assert.equal(events.length, 8);
   assert.deepEqual(events[3], ['mouseup', 60, 108, 0]);
   assert.deepEqual(events[4], ['mousedown', 100, 100, 1]);
@@ -176,20 +178,45 @@ await test('a second drag releases the previous one first', async () => {
 
 await test('site changes are isolated, reversible and never attach twice', async () => {
   const h = await harness(false);
-  assert.equal(h.handler, undefined);
+  assert.deepEqual(h.wheel({}), []);
   h.notify({ 'enabled:other': { newValue: true } });
-  assert.equal(h.handler, undefined);
+  assert.deepEqual(h.wheel({}), []);
   h.notify({ 'enabled:google-maps': { newValue: true } });
   h.notify({ 'enabled:google-maps': { newValue: true } });
   assert.equal(h.mounts, 1);
   h.wheel({}, false);
   h.notify({ 'enabled:google-maps': { newValue: false } });
-  assert.equal(h.handler, undefined);
+  const count = h.events.length;
+  assert.equal(h.wheel({}).length, count);
   assert.deepEqual(h.events.at(-1), ['mouseup', 76, 108, 0]);
   h.notify({ 'enabled:google-maps': {} });
-  assert.equal(h.mounts, 2);
+  assert.equal(h.mounts, 1);
+  assert.ok(h.wheel({}).length > count);
 });
 await test('a stale initial read cannot re-enable a disabled site', async () => {
   const h = await harness(true, { 'enabled:google-maps': { newValue: false } });
-  assert.equal(h.mounts, 0);
+  assert.deepEqual(h.wheel({}), []);
+});
+
+await test('continuous scroll stays in one drag even with non-cancelable events', async () => {
+  const events = await wheel([
+    { deltaX: 0, deltaY: 16 },
+    { deltaX: 0, deltaY: 3, cancelable: false },
+    { deltaX: 5, deltaY: 1 },
+  ]);
+  assert.equal(events.filter((e) => e === 'stop').length, 3);
+  assert.equal(events.filter((e) => e === 'prevent').length, 2);
+  assert.deepEqual(events.filter(Array.isArray), [
+    ['mousedown', 100, 100, 1],
+    ['mousemove', 100, 92, 1],
+    ['mousemove', 100, 84, 1],
+    ['mousemove', 100, 81, 1],
+    ['mousemove', 95, 80, 1],
+    ['mouseup', 95, 80, 0],
+  ]);
+});
+await test('pinch interrupts a drag without consuming the pinch', async () => {
+  const events = await wheel([{}, { ctrlKey: true }]);
+  assert.equal(events.filter((e) => e === 'stop').length, 1);
+  assert.deepEqual(events.at(-1), ['mouseup', 76, 108, 0]);
 });

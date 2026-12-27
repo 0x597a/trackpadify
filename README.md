@@ -21,7 +21,7 @@ Gestures are enabled by default. To change a site setting, open `chrome://extens
 
 Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-based wheels may pan too. Small movements accumulate until one axis reaches 16 pixels to avoid accidental double-click zoom. Shorter gestures can be ignored.
 
-The content script runs on www.google.com/maps/, www.google.com.tw/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
+The extension matches HTTPS Maps paths on Google country domains (for example, `www.google.com.tw/maps/` and `google.co.uk/maps`) and their dedicated `maps.` subdomains. It leaves Search pages alone. Chrome may ask you to approve additional Google hosts after updating. Reload the extension and refresh any open Maps tabs. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
 
 ## Development
 
@@ -47,6 +47,12 @@ Run `pnpm dev` to start WXT with Vite and a development browser. Edit `src/sites
 Commit the generated `extension/` folder alongside source changes so the repository ZIP stays installable. CI checks for differences after rebuilding.
 
 For a browser check, open a map at a known zoom, pan in each direction and verify the center changes while the zoom stays fixed. Repeat with slow, small movements. Check pinch zoom and scrolling a search results list separately.
+
+## Google country domains
+
+The build generates content script matches from a checked-in snapshot of [Google's domain list](https://www.google.com/supported_domains). Run `pnpm domains:update` to refresh it, review the changes and run `pnpm check`. The extension never fetches the list at runtime.
+
+Run `pnpm exec playwright install chromium --no-shell` and `pnpm test:browser` after building. Chromium loads the unpacked extension and visits local test pages at intercepted Google URLs. The tests cover map overlays, continuous trackpad input, native sidebar scrolling and URL scoping. Hardware testing on a real map is still useful.
 
 ## Add a site
 

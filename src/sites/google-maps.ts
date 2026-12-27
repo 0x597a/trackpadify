@@ -1,15 +1,94 @@
-// Google Maps renders either a canvas or a temporary tile overlay.
-export function mountMaps(signal: AbortSignal) {
+// A map may be a WebGL canvas, a raster tile layer, or a transparent hit area.
+// Keep search results, controls and place cards on their native scroll path.
+const controls = [
+  'input',
+  'textarea',
+  'select',
+  'button',
+  'a[href]',
+  '[contenteditable=true]',
+  '[role=dialog]',
+  '[role=feed]',
+  '[role=listbox]',
+  '[role=menu]',
+  '[role=search]',
+  '[role=button]',
+  '[role=tooltip]',
+].join(',');
+
+function mapSurface(event: WheelEvent) {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const direct = target.closest('canvas.mAWRAc, .Dn7b2c');
+  if (direct) return direct;
+  if (target.closest(controls)) return;
+  for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))
+      return;
+  }
+  const { clientX: x, clientY: y } = event;
+  for (const layer of document.querySelectorAll('canvas, #scene, [role="application"]')) {
+    const r = layer.getBoundingClientRect();
+    if (r.width < 240 || r.height < 160 || x < r.left || x >= r.right || y < r.top || y >= r.bottom)
+      continue;
+    if (
+      layer.contains(target) ||
+      target.contains(layer) ||
+      document.elementsFromPoint(x, y).includes(layer) ||
+      layer.parentElement?.contains(target)
+    )
+      return target;
+  }
+}
+
+// Register synchronously at document_start, before Maps registers its own handlers.
+export function captureScroll() {
+  let handle: ((event: WheelEvent) => void) | undefined;
+  const listen = (event: WheelEvent) => handle?.(event);
+  window.addEventListener('wheel', listen, { capture: true, passive: false });
+  return {
+    mount(this: void, signal: AbortSignal) {
+      handle = panHandler(signal);
+      signal.addEventListener(
+        'abort',
+        () => {
+          handle = undefined;
+        },
+        { once: true },
+      );
+    },
+    dispose(this: void) {
+      window.removeEventListener('wheel', listen, true);
+    },
+  };
+}
+
+function panHandler(signal: AbortSignal) {
   let x = 0,
     y = 0,
     last = -Infinity;
-  let release: { timer: number; up: () => void } | undefined;
-  const finish = () => {
-    if (!release) return;
-    window.clearTimeout(release.timer);
-    release.up();
-    release = undefined;
-  };
+  let drag: { surface: Element; x: number; y: number; timer: number } | undefined;
+
+  function send(surface: Element, type: string, clientX: number, clientY: number) {
+    surface.dispatchEvent(
+      new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        buttons: type === 'mouseup' ? 0 : 1,
+        clientX: Math.round(clientX),
+        clientY: Math.round(clientY),
+      }),
+    );
+  }
+  function finish() {
+    x = y = 0;
+    if (!drag) return;
+    const current = drag;
+    drag = undefined;
+    window.clearTimeout(current.timer);
+    send(current.surface, 'mouseup', current.x, current.y);
+  }
   signal.addEventListener('abort', finish, { once: true });
   window.addEventListener('blur', finish, { signal });
   window.addEventListener(
@@ -19,57 +98,48 @@ export function mountMaps(signal: AbortSignal) {
     },
     { capture: true, signal },
   );
-  window.addEventListener(
-    'wheel',
-    (event) => {
-      if (
-        event.defaultPrevented ||
-        !event.cancelable ||
-        event.deltaMode !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.shiftKey ||
-        event.buttons ||
-        !(event.deltaX || event.deltaY)
-      )
-        return;
-      if (!(event.target instanceof Element)) return;
-      const surface = event.target.closest('canvas.mAWRAc, .Dn7b2c');
-      if (!surface) return;
 
-      event.preventDefault();
-      event.stopImmediatePropagation();
+  return (event: WheelEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.deltaMode !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.buttons ||
+      !(event.deltaX || event.deltaY)
+    ) {
+      finish();
+      return;
+    }
+    const surface = mapSurface(event);
+    if (!surface) {
+      finish();
+      return;
+    }
+    // Later events in a wheel sequence may not be cancelable. They must still
+    // stop here so Maps does not interpret the remainder as a zoom gesture.
+    if (event.cancelable) event.preventDefault();
+    event.stopImmediatePropagation();
 
-      // Maps treats short drags as clicks, which can trigger double-click zoom.
-      if (event.timeStamp - last > 180) x = y = 0;
-      last = event.timeStamp;
+    if (event.timeStamp - last > 180) finish();
+    last = event.timeStamp;
+    if (!drag) {
       x += event.deltaX;
       y += event.deltaY;
+      // Short clicks can trigger Maps' double-click zoom.
       if (Math.max(Math.abs(x), Math.abs(y)) < 16) return;
-
-      finish();
-      const dx = x,
-        dy = y;
-      const drag = (type: string, fraction: number, buttons: number) =>
-        surface.dispatchEvent(
-          new MouseEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            view: window,
-            buttons,
-            clientX: event.clientX - Math.round(dx * fraction),
-            clientY: event.clientY - Math.round(dy * fraction),
-          }),
-        );
-      drag('mousedown', 0, 1);
-      // Start with an intermediate move so Maps recognizes a drag.
-      drag('mousemove', 0.5, 1);
-      drag('mousemove', 1, 1);
-      // Pause before release to avoid adding Maps inertia to the gesture.
-      release = { up: () => drag('mouseup', 1, 0), timer: window.setTimeout(finish, 140) };
+      send(surface, 'mousedown', event.clientX, event.clientY);
+      send(surface, 'mousemove', event.clientX - x / 2, event.clientY - y / 2);
+      drag = { surface, x: event.clientX - x, y: event.clientY - y, timer: 0 };
       x = y = 0;
-    },
-    { capture: true, passive: false, signal },
-  );
+    } else {
+      window.clearTimeout(drag.timer);
+      drag.x -= event.deltaX;
+      drag.y -= event.deltaY;
+    }
+    send(drag.surface, 'mousemove', drag.x, drag.y);
+    drag.timer = window.setTimeout(finish, 140);
+  };
 }
