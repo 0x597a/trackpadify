@@ -11,7 +11,7 @@ Trackpad gestures for Chrome, one site at a time. Google Maps is the first suppo
 
 ## Controls
 
-Click the Trackpadify toolbar icon to switch a site on or off. Changes apply to open tabs immediately. Sites are enabled by default.
+Gestures are enabled by default. To change a site setting, open `chrome://extensions`, select **Trackpadify → Details → Extension options** and switch the site on or off. Changes apply to open tabs immediately.
 
 ### Google Maps
 
@@ -50,7 +50,7 @@ For a browser check, open a map at a known zoom, pan in each direction and verif
 
 ## Add a site
 
-1. Add a stable ID, display name and narrow HTTPS match patterns to `src/sites/index.ts`. The popup uses this list and the ID identifies the saved preference.
+1. Add a stable ID, display name and narrow HTTPS match patterns to `src/sites/index.ts`. The options page uses this list and the ID identifies the saved preference.
 2. Write the handler in `src/sites/<id>.ts`. Accept an `AbortSignal`, pass it to event listeners and clean up timers or active gestures on abort.
 3. Add `src/entrypoints/<id>.content.ts` following the Google Maps example. Use the same ID in the filename, match lookup and `watchSite` call. Import only that site's handler. WXT generates the manifest and bundles each entry separately.
 4. Add `tests/<id>.test.ts`, run `pnpm check` and confirm the new site toggles independently. The manifest test checks every registered site's bundle and match patterns.

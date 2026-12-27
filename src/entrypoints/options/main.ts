@@ -1,7 +1,7 @@
 import { sites, type SiteId } from '../../sites/index';
 import { preferenceKey } from '../../core/site';
 
-const error = document.querySelector('p')!;
+const error = document.querySelector<HTMLElement>('[role=alert]')!;
 const list = document.querySelector('#sites')!;
 for (const id of Object.keys(sites) as SiteId[]) {
   const key = preferenceKey(id);

@@ -7,8 +7,6 @@ import { sites } from '../src/sites/index.ts';
 await test('each site has one independent content script with scoped matches', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage']);
-  assert.equal(manifest.action.default_popup, 'popup.html');
-  assert.ok(existsSync('extension/popup.html'));
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
   assert.equal(manifest.content_scripts.length, Object.keys(sites).length);
   for (const [id, site] of Object.entries(sites)) {
@@ -35,4 +33,11 @@ await test('Google Maps is limited to Maps URLs and starts before page listeners
       ?.run_at,
     'document_start',
   );
+});
+
+await test('settings open in a separate tab with no toolbar popup', () => {
+  assert.equal(Object.hasOwn(manifest, 'action'), false);
+  assert.deepEqual(manifest.options_ui, { page: 'options.html', open_in_tab: true });
+  assert.ok(existsSync('extension/options.html'));
+  assert.equal(existsSync('extension/popup.html'), false);
 });

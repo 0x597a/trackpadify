@@ -4,8 +4,8 @@
   --accent: light-dark(#006d59, #57e6b6);
 }
 body {
-  width: 260px;
-  margin: 0;
+  max-width: 560px;
+  margin: 5vh auto;
   padding: 18px;
   background: light-dark(#f7faf9, #15201e);
   color: light-dark(#142823, #effff9);
@@ -25,19 +25,18 @@ svg {
   color: var(--accent);
 }
 h1 {
-  font-size: 12px;
-  font-weight: 500;
-  margin: 20px 0 6px;
-  opacity: 0.75;
+  font-weight: 650;
+  margin: 36px 0 6px;
+  font-size: 24px;
 }
 label {
   justify-content: space-between;
   cursor: pointer;
-  padding: 12px;
+  padding: 18px;
   border-radius: 10px;
   background: light-dark(white, #253530);
   font-weight: 550;
-  margin-top: 5px;
+  margin-top: 10px;
 }
 input {
   appearance: none;
@@ -72,5 +71,8 @@ input:disabled {
   opacity: 0.6;
 }
 p {
-  font-size: 12px;
+  margin: 0 0 24px;
+  line-height: 1.5;
+  opacity: 0.8;
+  font-size: 14px;
 }
