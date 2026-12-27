@@ -19,8 +19,26 @@ Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-base
 
 The content script runs on www.google.com/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. It does not store or transmit data.
 
-## Test
+## Development
 
-Run `node --test maps.test.cjs` with Node.js 20 or later.
+Use Node.js 26.15.1 (see `.node-version`) and pnpm 12.31.0. The extension has no runtime dependencies.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+```
+
+Edit `src/maps.ts` and run `pnpm dev` to rebuild on save. Reload the extension at `chrome://extensions` and refresh Maps to pick up changes.
+
+| Command          | Purpose                                                      |
+| ---------------- | ------------------------------------------------------------ |
+| `pnpm build`     | Compile TypeScript to the Chrome content script              |
+| `pnpm test`      | Rebuild and test the compiled script with Node's test runner |
+| `pnpm typecheck` | Check source and test types                                  |
+| `pnpm lint`      | Run type-aware Oxlint                                        |
+| `pnpm format`    | Format the project with Oxfmt                                |
+| `pnpm check`     | Check formatting, types and lint rules, then build and test  |
+
+Commit the generated `extension/maps.js` alongside source changes so the repository ZIP stays installable. CI checks for differences after rebuilding.
 
 For a browser check, open a map at a known zoom, pan in each direction and verify the center changes while the zoom stays fixed. Repeat with slow, small movements. Check pinch zoom and scrolling a search results list separately.
