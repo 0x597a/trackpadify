@@ -51,8 +51,8 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 350));
       document.querySelector('canvas').remove();
       document.querySelector('#overlay').remove();
-      const layer = document.createElement('div');
-      layer.style.cssText = 'position:absolute;inset:0;cursor:grab';
+      const layer = document.createElement('canvas');
+      layer.className = 'H1VXrf JRr1M DnOnV';
       document.body.prepend(layer);
       document.querySelector('aside').style.zIndex = '1';
       window.addEventListener(
@@ -72,6 +72,31 @@ try {
     );
     assert.equal(await page.evaluate(() => !!window.zoomed), false, 'native zoom after layer swap');
     assert.deepEqual(await page.evaluate(() => window.trace.at(-1)), ['mouseup', 302, 350]);
+    await page.evaluate(() => {
+      window.trace = [];
+    });
+    for (let i = 0; i < 10; i++) {
+      await page.mouse.wheel(24, 0);
+      await page.mouse.move(351 + i, 350);
+    }
+    await page.evaluate(() =>
+      document
+        .querySelector('canvas')
+        .dispatchEvent(new WheelEvent('wheel', { bubbles: true, clientX: 360, clientY: 350 })),
+    );
+    const motion = await page.evaluate(() => window.trace);
+    assert.equal(
+      motion.some((e) => e[0] === 'mouseup'),
+      false,
+      'premature release',
+    );
+    await page.waitForFunction(() => window.trace.some((e) => e[0] === 'mouseup'));
+    const path = await page.evaluate(() => window.trace.filter((e) => e[0] !== 'wheel'));
+    assert.ok(
+      path.every((e, i) => !i || e[1] <= path[i - 1][1]),
+      'cursor pulled map backwards',
+    );
+    assert.deepEqual(path.at(-1), ['mouseup', 110, 350]);
     await page.mouse.move(80, 100);
     await page.mouse.wheel(0, 60);
     await page.waitForFunction(() => document.querySelector('aside').scrollTop > 0, null, {

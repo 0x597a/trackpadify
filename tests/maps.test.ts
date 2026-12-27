@@ -118,7 +118,11 @@ async function harness(enabled = true, beforeRead?: Changes) {
           },
           ...input,
         });
-      if (finish) timer?.();
+      while (finish && timer) {
+        const fire = timer;
+        timer = undefined;
+        fire();
+      }
       return events;
     },
   };
@@ -132,6 +136,7 @@ await test('diagonal pan', async () =>
     'stop',
     ['mousedown', 100, 100, 1],
     ['mousemove', 88, 104, 1],
+    ['mousemove', 76, 108, 1],
     ['mousemove', 76, 108, 1],
     ['mouseup', 76, 108, 0],
   ]));
@@ -154,6 +159,7 @@ await test('small deltas produce one drag instead of repeated clicks', async () 
     ['mousedown', 100, 100, 1],
     ['mousemove', 92, 100, 1],
     ['mousemove', 84, 100, 1],
+    ['mousemove', 84, 100, 1],
     ['mouseup', 84, 100, 0],
   ]);
 });
@@ -170,10 +176,10 @@ await test('a separate gesture releases the previous drag first', async () => {
   const events = (await wheel([{ deltaX: 40 }, { deltaX: 80, timeStamp: 300 }])).filter(
     Array.isArray,
   );
-  assert.equal(events.length, 8);
+  assert.equal(events.length, 9);
   assert.deepEqual(events[3], ['mouseup', 60, 108, 0]);
   assert.deepEqual(events[4], ['mousedown', 100, 100, 1]);
-  assert.deepEqual(events[7], ['mouseup', 20, 108, 0]);
+  assert.deepEqual(events[8], ['mouseup', 20, 108, 0]);
 });
 
 await test('site changes are isolated, reversible and never attach twice', async () => {
@@ -212,6 +218,7 @@ await test('continuous scroll stays in one drag even with non-cancelable events'
     ['mousemove', 100, 84, 1],
     ['mousemove', 100, 81, 1],
     ['mousemove', 95, 80, 1],
+    ['mousemove', 95, 80, 1],
     ['mouseup', 95, 80, 0],
   ]);
 });
@@ -219,4 +226,16 @@ await test('pinch interrupts a drag without consuming the pinch', async () => {
   const events = await wheel([{}, { ctrlKey: true }]);
   assert.equal(events.filter((e) => e === 'stop').length, 1);
   assert.deepEqual(events.at(-1), ['mouseup', 76, 108, 0]);
+});
+
+await test('zero packets and transient overlays cannot trigger an early fling', async () => {
+  const h = await harness();
+  h.wheel([{}, { deltaX: 0, deltaY: 0 }, { target: {} }], false);
+  assert.deepEqual(h.events.at(-1), ['mousemove', 76, 108, 1]);
+  h.wheel({});
+  assert.deepEqual(h.events.filter(Array.isArray).slice(-3), [
+    ['mousemove', 52, 116, 1],
+    ['mousemove', 52, 116, 1],
+    ['mouseup', 52, 116, 0],
+  ]);
 });

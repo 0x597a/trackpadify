@@ -148,6 +148,10 @@ try {
         .map((el) => [el.tagName, el.className]),
     ),
   );
+  for (let i = 0; i < 160; i++) await page.mouse.wheel(32, 0);
+  await sleep(2500);
+  console.log('Street continuous', angle, heading());
+  angle = heading();
   let total = 0;
   for (let i = 0; i < 8; i++) {
     for (let j = 0; j < 20; j++) await page.mouse.wheel(32, 0);

@@ -103,6 +103,19 @@ function panHandler(signal: AbortSignal) {
     window.clearTimeout(current.timer);
     send(current.surface, 'mouseup', current.x, current.y);
   }
+  // The virtual drag diverges from the real pointer. A hover event between
+  // wheel packets would pull Maps back to the cursor and corrupt its velocity.
+  function ignoreHover(event: MouseEvent) {
+    if (
+      drag &&
+      event.isTrusted &&
+      !event.buttons &&
+      !(event instanceof PointerEvent && event.pointerType !== 'mouse')
+    )
+      event.stopImmediatePropagation();
+  }
+  window.addEventListener('mousemove', ignoreHover, { capture: true, signal });
+  window.addEventListener('pointermove', ignoreHover, { capture: true, signal });
   signal.addEventListener('abort', finish, { once: true });
   window.addEventListener('blur', finish, { signal });
   window.addEventListener(
@@ -121,17 +134,15 @@ function panHandler(signal: AbortSignal) {
       event.metaKey ||
       event.altKey ||
       event.shiftKey ||
-      event.buttons ||
-      !(event.deltaX || event.deltaY)
+      event.buttons
     ) {
-      finish();
+      if (event.ctrlKey || event.buttons) finish();
       return;
     }
+    // A zero packet or a transient overlay must not release a moving drag.
+    if (!(event.deltaX || event.deltaY)) return;
     const surface = mapSurface(event);
-    if (!surface) {
-      finish();
-      return;
-    }
+    if (!surface) return;
     // Later events in a wheel sequence may not be cancelable. They must still
     // stop here so Maps does not interpret the remainder as a zoom gesture.
     if (event.cancelable) event.preventDefault();
@@ -159,6 +170,12 @@ function panHandler(signal: AbortSignal) {
       drag.y -= event.deltaY;
     }
     send(drag.surface, 'mousemove', drag.x, drag.y);
-    drag.timer = window.setTimeout(finish, 140);
+    const current = drag;
+    current.timer = window.setTimeout(() => {
+      // Give Maps a stationary sample before releasing. macOS already
+      // delivers momentum in the wheel stream.
+      send(current.surface, 'mousemove', current.x, current.y);
+      current.timer = window.setTimeout(finish, 100);
+    }, 80);
   };
 }
