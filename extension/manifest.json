@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Trackpadify",
+  "version": "0.1.0",
+  "description": "Pan Google Maps with two-finger scrolling.",
+  "content_scripts": [{
+    "matches": ["https://www.google.com/maps/*", "https://maps.google.com/*"],
+    "js": ["maps.js"],
+    "run_at": "document_start"
+  }]
+}
