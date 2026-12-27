@@ -17,7 +17,8 @@ const controls = [
 ].join(',');
 
 function mapSurface(event: WheelEvent) {
-  const target = event.target;
+  const origin = event.composedPath?.()[0];
+  const target = origin instanceof Element ? origin : event.target;
   if (!(target instanceof Element)) return;
   const direct = target.closest('canvas.mAWRAc, .Dn7b2c');
   if (direct) return direct;
@@ -26,7 +27,20 @@ function mapSurface(event: WheelEvent) {
     if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))
       return;
   }
+  // A composited map can replace the canvas with a standalone hit layer.
+  // Check the current target every time, including after a renderer change.
   const { clientX: x, clientY: y } = event;
+  const bounds = target.getBoundingClientRect();
+  if (
+    target !== document.body &&
+    target !== document.documentElement &&
+    bounds.width >= 240 &&
+    bounds.height >= 160 &&
+    (target.matches('canvas, [role="application"]') ||
+      ['grab', 'grabbing', 'move'].includes(getComputedStyle(target).cursor) ||
+      (bounds.width >= window.innerWidth * 0.55 && bounds.height >= window.innerHeight * 0.65))
+  )
+    return target;
   for (const layer of document.querySelectorAll('canvas, #scene, [role="application"]')) {
     const r = layer.getBoundingClientRect();
     if (r.width < 240 || r.height < 160 || x < r.left || x >= r.right || y < r.top || y >= r.bottom)
@@ -123,6 +137,11 @@ function panHandler(signal: AbortSignal) {
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
 
+    if (drag?.surface.isConnected === false) {
+      // A detached node can no longer bubble mouseup to the document.
+      drag.surface = surface;
+      finish();
+    }
     if (event.timeStamp - last > 180) finish();
     last = event.timeStamp;
     if (!drag) {

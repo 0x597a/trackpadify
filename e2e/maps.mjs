@@ -46,6 +46,32 @@ try {
     assert.equal(trace.filter((e) => e[0] === 'wheel').length, 0, url);
     assert.equal(trace.filter((e) => e[0] === 'mousedown').length, 1, url);
     assert.deepEqual(trace.at(-1), ['mouseup', 350, 302], url);
+    // Maps can replace the first rendering surface with a new input layer.
+    await page.evaluate(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      document.querySelector('canvas').remove();
+      document.querySelector('#overlay').remove();
+      const layer = document.createElement('div');
+      layer.style.cssText = 'position:absolute;inset:0;cursor:grab';
+      document.body.prepend(layer);
+      document.querySelector('aside').style.zIndex = '1';
+      window.addEventListener(
+        'wheel',
+        () => {
+          window.zoomed = true;
+        },
+        { capture: true },
+      );
+      window.trace = [];
+    });
+    await page.mouse.wheel(48, 0);
+    await page.waitForFunction(
+      () => window.trace.some((e) => e[0] === 'mouseup' || e[0] === 'wheel'),
+      null,
+      { timeout: 3000 },
+    );
+    assert.equal(await page.evaluate(() => !!window.zoomed), false, 'native zoom after layer swap');
+    assert.deepEqual(await page.evaluate(() => window.trace.at(-1)), ['mouseup', 302, 350]);
     await page.mouse.move(80, 100);
     await page.mouse.wheel(0, 60);
     await page.waitForFunction(() => document.querySelector('aside').scrollTop > 0, null, {
