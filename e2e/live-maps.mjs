@@ -125,6 +125,40 @@ try {
   await pan('reverse', 0, -2, 32);
   await pan('fast diagonal with cursor drift', 24, -20, 20, true);
   await pan('fast vertical release', 0, 24, 24, true);
+  await page.goto(
+    'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.808,-122.4177&heading=10&pitch=0&fov=90',
+    { waitUntil: 'domcontentloaded', timeout: 60000 },
+  );
+  await sleep(11000);
+  const heading = () => {
+    const view = new URL(page.url()).pathname.split('/@').at(-1).split('/')[0];
+    console.log('Street View', view);
+    const match = view.match(/,([\d.]+)h/);
+    assert.ok(match, 'Expected Street View heading');
+    return Number(match[1]);
+  };
+  let angle = heading();
+  await page.mouse.move(660, 420);
+  console.log(
+    'Street layers',
+    await page.evaluate(() =>
+      document
+        .elementsFromPoint(660, 420)
+        .slice(0, 5)
+        .map((el) => [el.tagName, el.className]),
+    ),
+  );
+  let total = 0;
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 20; j++) await page.mouse.wheel(32, 0);
+    await sleep(1900);
+    const current = heading();
+    const delta = ((current - angle + 540) % 360) - 180;
+    total += delta;
+    console.log('Street rotation', delta, total);
+    angle = current;
+  }
+  assert.ok(Math.abs(total) > 360, 'Expected a full rotation');
   assert.deepEqual(failures, [], 'Expected panning without zoom after map initialization');
   console.log('PASS: real Maps displacement, direction and zoom');
 } finally {
