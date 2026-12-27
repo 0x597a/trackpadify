@@ -53,7 +53,18 @@ try {
   console.log('Settled after 10s', initial);
   assert.equal(initial.zoom, 14);
   const failures = [];
-  async function pan(label, dx, dy, count) {
+  await page.evaluate(() => {
+    window.trace = [];
+    for (const type of ['mousedown', 'mousemove', 'mouseup'])
+      document.addEventListener(type, (e) => window.trace.push([type, e.clientX, e.clientY]), true);
+  });
+  const scale = (256 * 2 ** initial.zoom) / 360;
+  const mercator = (lat) => (Math.asinh(Math.tan((lat * Math.PI) / 180)) * 180) / Math.PI;
+  async function pan(label, dx, dy, count, drift = false) {
+    await page.mouse.move(x, y);
+    await page.evaluate(() => {
+      window.trace = [];
+    });
     const before = state();
     const surface = await page.evaluate(
       ([x, y]) =>
@@ -63,17 +74,48 @@ try {
           .map((el) => [el.tagName, el.className, el.clientWidth, el.clientHeight]),
       [x, y],
     );
-    for (let i = 0; i < count; i++) await page.mouse.wheel(dx, dy);
+    for (let i = 0; i < count; i++) {
+      await page.mouse.wheel(dx, dy);
+      if (drift && i % 4 === 3) await page.mouse.move(x + i, y + 1);
+    }
     await sleep(2500);
     const after = state();
-    console.log(JSON.stringify({ label, before, after, surface }));
+    const trace = await page.evaluate(() => window.trace);
+    const start = trace.findIndex((e) => e[0] === 'mousedown');
+    const end = trace.findIndex((e) => e[0] === 'mouseup');
+    const drag = trace.slice(start, end + 1);
+    const reversals = drag.filter(
+      ([, ax, ay], i) => i && ((ax - drag[i - 1][1]) * dx > 0 || (ay - drag[i - 1][2]) * dy > 0),
+    ).length;
+    const px = Math.round((after.lon - before.lon) * scale);
+    const py = Math.round((mercator(before.lat) - mercator(after.lat)) * scale);
+    const expected = [dx * count, dy * count];
+    console.log(
+      JSON.stringify({
+        label,
+        before,
+        after,
+        surface,
+        expected,
+        px,
+        py,
+        reversals,
+        end: drag.slice(-4),
+      }),
+    );
     if (
       after.zoom !== initial.zoom ||
-      before.zoom !== after.zoom ||
-      (dx && (after.lon - before.lon) * Math.sign(dx) <= 0.00001) ||
-      (dy && (before.lat - after.lat) * Math.sign(dy) <= 0.00001)
+      start < 0 ||
+      end <= start ||
+      reversals ||
+      Math.abs(px - expected[0]) > 18 ||
+      Math.abs(py - expected[1]) > 18
     )
       failures.push(label);
+    if (drift) {
+      await sleep(1200);
+      assert.deepEqual(state(), after, 'Map kept moving after release');
+    }
   }
   await pan('vertical', 0, 4, 24);
   await pan('horizontal', 4, 0, 24);
@@ -81,8 +123,10 @@ try {
   await sleep(5000);
   await pan('small deltas after idle', 0, 2, 32);
   await pan('reverse', 0, -2, 32);
+  await pan('fast diagonal with cursor drift', 24, -20, 20, true);
+  await pan('fast vertical release', 0, 24, 24, true);
   assert.deepEqual(failures, [], 'Expected panning without zoom after map initialization');
-  console.log('PASS: all five real Maps pans preserved zoom');
+  console.log('PASS: real Maps displacement, direction and zoom');
 } finally {
   await context.close();
 }
