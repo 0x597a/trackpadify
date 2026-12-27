@@ -1,23 +1,14 @@
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { withExtension, sweep, tail } from './browser.ts';
+import { setTimeout as sleep } from 'node:timers/promises';
 import manifest from '../extension/manifest.json' with { type: 'json' };
 
-const dir = resolve('extension');
-const context = await chromium.launchPersistentContext('', {
-  channel: 'chromium',
-  headless: true,
-  viewport: { width: 1280, height: 800 },
-  args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
-});
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-try {
-  const page = await context.newPage();
+await withExtension(async (page) => {
   console.log(
     'Environment',
     process.platform,
     process.arch,
-    context.browser()?.version(),
+    page.context().browser()?.version(),
     'Trackpadify',
     manifest.version,
   );
@@ -52,7 +43,7 @@ try {
   const initial = state();
   console.log('Settled after 10s', initial);
   assert.equal(initial.zoom, 14);
-  const failures = [];
+
   await page.evaluate(() => {
     window.trace = [];
     for (const type of ['mousedown', 'mousemove', 'mouseup'])
@@ -66,14 +57,6 @@ try {
       window.trace = [];
     });
     const before = state();
-    const surface = await page.evaluate(
-      ([x, y]) =>
-        document
-          .elementsFromPoint(x, y)
-          .slice(0, 4)
-          .map((el) => [el.tagName, el.className, el.clientWidth, el.clientHeight]),
-      [x, y],
-    );
     for (let i = 0; i < count; i++) {
       await page.mouse.wheel(dx, dy);
       if (drift && i % 4 === 3) await page.mouse.move(x + i, y + 1);
@@ -90,28 +73,11 @@ try {
     const px = Math.round((after.lon - before.lon) * scale);
     const py = Math.round((mercator(before.lat) - mercator(after.lat)) * scale);
     const expected = [dx * count, dy * count];
-    console.log(
-      JSON.stringify({
-        label,
-        before,
-        after,
-        surface,
-        expected,
-        px,
-        py,
-        reversals,
-        end: drag.slice(-4),
-      }),
-    );
-    if (
-      after.zoom !== initial.zoom ||
-      start < 0 ||
-      end <= start ||
-      reversals ||
-      Math.abs(px - expected[0]) > 18 ||
-      Math.abs(py - expected[1]) > 18
-    )
-      failures.push(label);
+    console.log(label, { expected, px, py, reversals, zoom: after.zoom });
+    assert.equal(after.zoom, initial.zoom, label);
+    assert.ok(start >= 0 && end > start, label);
+    assert.equal(reversals, 0, label);
+    assert.ok(Math.abs(px - expected[0]) <= 18 && Math.abs(py - expected[1]) <= 18, label);
     if (drift) {
       await sleep(1200);
       assert.deepEqual(state(), after, 'Map kept moving after release');
@@ -125,7 +91,7 @@ try {
   await pan('reverse', 0, -2, 32);
   await pan('fast diagonal with cursor drift', 24, -20, 20, true);
   await pan('fast vertical release', 0, 24, 24, true);
-  assert.deepEqual(failures, []);
+
   await page.goto('https://www.google.com.tw/maps/@25.0337,121.5645,18z?hl=en', {
     waitUntil: 'domcontentloaded',
   });
@@ -155,22 +121,18 @@ try {
   await page.setViewportSize({ width: 1806, height: 1010 });
   await sleep(2000);
   await page.mouse.move(900, 501);
-  const tail = [56, 48, 40, 32, 24, 20, 16, 12, 9, 7, 5, 4, 3, 2, 1, 1];
   await page.evaluate(() => {
-    window.events = [];
-    for (const name of ['mousedown', 'mousemove', 'mouseup'])
-      document.addEventListener(name, (e) => window.events.push([name, e.clientX]), true);
+    document.addEventListener('mousedown', () => window.downs++, true);
   });
   // Keep the loaded panorama and change only the camera altitude in the URL.
   const original = page.url();
   for (const mode of [1, -1]) {
     const variant = original.replace(/,\d+a,/, ',76a,');
     assert.match(variant, /,76a,75y,/);
-    await page.evaluate((url) => history.replaceState(history.state, '', url), variant);
-
-    await page.evaluate(() => {
-      window.events = [];
-    });
+    await page.evaluate((url) => {
+      history.replaceState(history.state, '', url);
+      window.downs = 0;
+    }, variant);
     let previous = await read();
     const steps = [];
     let total = 0;
@@ -181,26 +143,19 @@ try {
       steps.push(delta);
       previous = current;
     };
-    for (let i = 1; i <= 144; i++) {
-      await page.mouse.wheel((i <= 80 ? 48 : 96) * mode, 0);
-      if (i % 8 === 0) await sample();
+    for (const [i, dx] of sweep.entries()) {
+      await page.mouse.wheel(dx * mode, 0);
+      if ((i + 1) % 8 === 0 && i + 1 <= sweep.length - tail.length) await sample();
     }
-    for (const x of tail) await page.mouse.wheel(x * mode, 0);
     await sleep(700);
     await sample();
-    const info = await page.evaluate(() => ({
-      downs: window.events.filter((e) => e[0] === 'mousedown').length,
-      last: window.events.slice(-4),
-      moves: window.events.filter((e) => e[0] === 'mousemove').length,
-    }));
-    console.log('Trace', JSON.stringify({ mode, steps, total, info }));
-    assert.ok(info.downs > 1, 'Street View never re-anchored');
+    const downs = await page.evaluate(() => window.downs);
+    console.log({ mode, steps, total, downs });
+    assert.ok(downs > 1, 'Street View never re-anchored');
     assert.ok(
       steps.every((step) => step * mode > 0 && Math.abs(step) < 120),
       'Rotation stalled or reversed',
     );
     assert.ok(total * mode > 360, 'Expected a full turn in one sweep');
   }
-} finally {
-  await context.close();
-}
+});

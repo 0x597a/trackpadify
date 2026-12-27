@@ -4,24 +4,13 @@ import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const script = readFileSync('extension/content-scripts/google-maps.js', 'utf8');
-type Input = Partial<
-  Pick<
-    WheelEvent,
-    | 'ctrlKey'
-    | 'deltaMode'
-    | 'buttons'
-    | 'defaultPrevented'
-    | 'cancelable'
-    | 'deltaX'
-    | 'deltaY'
-    | 'timeStamp'
-  >
-> & { target?: object };
+type Input = WheelEventInit & { target?: object; timeStamp?: number; defaultPrevented?: boolean };
 
 type Changes = Record<string, { newValue?: boolean }>;
 async function harness(enabled = true, beforeRead?: Changes) {
   let notify: ((changes: Changes) => void) | undefined;
   let mounts = 0;
+  let abort: () => void;
   let handler: ((event: object) => void) | undefined;
   let timer: (() => void) | undefined;
   const events: (string | [string, number, number, number])[] = [];
@@ -36,7 +25,12 @@ async function harness(enabled = true, beforeRead?: Changes) {
   await runInNewContext(script, {
     Event,
     CustomEvent,
-    AbortController,
+    AbortController: class extends AbortController {
+      constructor() {
+        super();
+        abort = () => this.abort();
+      }
+    },
     document: new EventTarget(),
     chrome: {
       runtime: { id: 'test' },
@@ -60,6 +54,7 @@ async function harness(enabled = true, beforeRead?: Changes) {
 
     Element: Surface,
     window: {
+      location: { pathname: '/maps/' },
       postMessage() {},
       addEventListener(
         type: string,
@@ -91,8 +86,11 @@ async function harness(enabled = true, beforeRead?: Changes) {
   assert.ok(notify);
   return {
     notify,
-    get handler() {
-      return handler;
+    invalidate() {
+      abort();
+      assert.equal(handler, undefined);
+      assert.equal(notify, undefined);
+      assert.equal(timer, undefined);
     },
     get mounts() {
       return mounts;
@@ -102,6 +100,7 @@ async function harness(enabled = true, beforeRead?: Changes) {
       assert.ok(handler);
       for (const input of [overrides].flat())
         handler({
+          composedPath: () => [],
           target: new Surface(),
           timeStamp: 0,
           cancelable: true,
@@ -144,6 +143,9 @@ for (const [name, value] of Object.entries({
   pinch: { ctrlKey: true },
   sidebar: { target: {} },
   lines: { deltaMode: 1 },
+  shift: { shiftKey: true },
+  option: { altKey: true },
+  command: { metaKey: true },
   drag: { buttons: 1 },
   handled: { defaultPrevented: true },
 
@@ -238,4 +240,11 @@ await test('zero packets and transient overlays cannot trigger an early fling', 
     ['mousemove', 52, 116, 1],
     ['mouseup', 52, 116, 0],
   ]);
+});
+
+await test('invalidating the content script releases the drag and detaches listeners', async () => {
+  const h = await harness();
+  h.wheel({}, false);
+  h.invalidate();
+  assert.deepEqual(h.events.at(-1), ['mouseup', 76, 108, 0]);
 });

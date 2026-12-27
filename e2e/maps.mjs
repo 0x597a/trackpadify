@@ -1,14 +1,7 @@
-import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
-const dir = resolve('extension');
-const context = await chromium.launchPersistentContext('', {
-  channel: 'chromium',
-  headless: true,
-  args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
-});
-try {
-  const page = await context.newPage();
+import { withExtension, sweep } from './browser.ts';
+
+await withExtension(async (page) => {
   // Intercept navigation locally. Never send test events or requests to Google.
   await page.route('**/*', (route) =>
     route.fulfill({
@@ -47,21 +40,13 @@ try {
     assert.equal(trace.filter((e) => e[0] === 'mousedown').length, 1, url);
     assert.deepEqual(trace.at(-1), ['mouseup', 350, 302], url);
     // Maps can replace the first rendering surface with a new input layer.
-    await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(() => {
       document.querySelector('canvas').remove();
       document.querySelector('#overlay').remove();
       const layer = document.createElement('canvas');
       layer.className = 'H1VXrf JRr1M DnOnV';
       document.body.prepend(layer);
       document.querySelector('aside').style.zIndex = '1';
-      window.addEventListener(
-        'wheel',
-        () => {
-          window.zoomed = true;
-        },
-        { capture: true },
-      );
       window.trace = [];
     });
     await page.mouse.wheel(48, 0);
@@ -70,7 +55,11 @@ try {
       null,
       { timeout: 3000 },
     );
-    assert.equal(await page.evaluate(() => !!window.zoomed), false, 'native zoom after layer swap');
+    assert.equal(
+      await page.evaluate(() => window.trace.some(([type]) => type === 'wheel')),
+      false,
+      'native zoom after layer swap',
+    );
     assert.deepEqual(await page.evaluate(() => window.trace.at(-1)), ['mouseup', 302, 350]);
     await page.evaluate(() => {
       window.trace = [];
@@ -126,32 +115,12 @@ try {
   // Keep the scene and the input identical. A different camera altitude
   // must not turn a continuous swipe into one unbounded planar drag.
   await page.setViewportSize({ width: 1806, height: 1010 });
-  const reference = new Map();
+  let reference;
   for (const altitude of ['3', '76', '0', '121.5']) {
     await page.goto('https://www.google.com.tw/maps/@25,121,' + altitude + 'a,75y,237.02h,90t/');
-    const paths = await page.evaluate(async () => {
+    const paths = await page.evaluate(async (packets) => {
       const paths = [];
       const surface = document.querySelector('#overlay');
-      const packets = [
-        ...Array(80).fill(48),
-        ...Array(64).fill(96),
-        56,
-        48,
-        40,
-        32,
-        24,
-        20,
-        16,
-        12,
-        9,
-        7,
-        5,
-        4,
-        3,
-        2,
-        1,
-        1,
-      ];
       for (const direction of [1, -1]) {
         window.trace = [];
         for (const dx of packets)
@@ -168,16 +137,16 @@ try {
         paths.push(window.trace);
       }
       return paths;
-    });
-    for (const [index, path] of paths.entries()) {
+    }, sweep);
+    reference ??= paths;
+    assert.deepEqual(paths, reference, altitude + 'a changed the drag path');
+    for (const path of paths) {
       assert.ok(
         path.every(([type, x]) => type !== 'wheel' && x > 0 && x < 1806),
         altitude + 'a escaped viewport',
       );
       assert.equal(path.filter(([type]) => type === 'mousedown').length, 18);
       assert.equal(path.at(-1)[0], 'mouseup');
-      if (altitude === '3') reference.set(index, path);
-      else assert.deepEqual(path, reference.get(index), altitude + 'a changed the drag path');
     }
   }
   await page.goto('https://www.google.com.tw/search?q=maps');
@@ -187,6 +156,4 @@ try {
     timeout: 3000,
   });
   assert.equal(await page.evaluate(() => window.trace.some((e) => e[0] === 'mousedown')), false);
-} finally {
-  await context.close();
-}
+});

@@ -1,28 +1,16 @@
 // A map may be a WebGL canvas, a raster tile layer, or a transparent hit area.
 // Keep search results, controls and place cards on their native scroll path.
-const controls = [
-  'input',
-  'textarea',
-  'select',
-  'button',
-  'a[href]',
-  '[contenteditable=true]',
-  '[role=dialog]',
-  '[role=feed]',
-  '[role=listbox]',
-  '[role=menu]',
-  '[role=search]',
-  '[role=button]',
-  '[role=tooltip]',
-].join(',');
+const controls = `input, textarea, select, button, a[href], [contenteditable=true],
+  [role=dialog], [role=feed], [role=listbox], [role=menu], [role=search],
+  [role=button], [role=tooltip]`;
 
 function mapSurface(event: WheelEvent) {
-  const origin = event.composedPath?.()[0];
+  const origin = event.composedPath()[0];
   const target = origin instanceof Element ? origin : event.target;
   if (!(target instanceof Element)) return;
+  if (target.closest(controls)) return;
   const direct = target.closest('canvas.mAWRAc, .Dn7b2c');
   if (direct) return direct;
-  if (target.closest(controls)) return;
   for (let el: Element | null = target; el && el !== document.body; el = el.parentElement) {
     if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))
       return;
@@ -55,40 +43,14 @@ function mapSurface(event: WheelEvent) {
   }
 }
 
-// Register synchronously at document_start, before Maps registers its own handlers.
-export function captureScroll() {
-  let handle: ReturnType<typeof panHandler> | undefined;
-  const listen = (event: WheelEvent) => handle?.wheel(event);
-  const move = (event: MouseEvent) => handle?.ignoreHover(event);
-  window.addEventListener('mousemove', move, true);
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('wheel', listen, { capture: true, passive: false });
-  return {
-    mount(this: void, signal: AbortSignal) {
-      handle = panHandler(signal);
-      signal.addEventListener(
-        'abort',
-        () => {
-          handle = undefined;
-        },
-        { once: true },
-      );
-    },
-    dispose(this: void) {
-      window.removeEventListener('wheel', listen, true);
-      window.removeEventListener('mousemove', move, true);
-      window.removeEventListener('pointermove', move, true);
-    },
-  };
-}
-
-function panHandler(signal: AbortSignal) {
+// Install capture listeners before Maps initializes, even while storage loads.
+export function installMaps(signal: AbortSignal) {
+  const capture = { capture: true, signal };
+  let enabled = false;
   let x = 0,
     y = 0,
     last = -Infinity;
-  let anchorX = 0,
-    anchorY = 0;
-  let drag: { surface: Element; x: number; y: number; timer: number } | undefined;
+  let drag: { surface: Element; anchorX: number; x: number; y: number; timer: number } | undefined;
 
   function send(surface: Element, type: string, clientX: number, clientY: number) {
     surface.dispatchEvent(
@@ -105,10 +67,10 @@ function panHandler(signal: AbortSignal) {
   function finish() {
     x = y = 0;
     if (!drag) return;
-    const current = drag;
+    const { surface, x: clientX, y: clientY, timer } = drag;
     drag = undefined;
-    window.clearTimeout(current.timer);
-    send(current.surface, 'mouseup', current.x, current.y);
+    window.clearTimeout(timer);
+    send(surface, 'mouseup', clientX, clientY);
   }
   // The virtual drag diverges from the real pointer. A hover event between
   // wheel packets would pull Maps back to the cursor and corrupt its velocity.
@@ -128,22 +90,23 @@ function panHandler(signal: AbortSignal) {
     (e) => {
       if (e.isTrusted) finish();
     },
-    { capture: true, signal },
+    capture,
   );
+  window.addEventListener('mousemove', ignoreHover, capture);
+  window.addEventListener('pointermove', ignoreHover, capture);
+  window.addEventListener('wheel', wheel, { ...capture, passive: false });
 
   function wheel(event: WheelEvent) {
+    if (!enabled) return;
+    if (event.ctrlKey || event.buttons) return finish();
     if (
       event.defaultPrevented ||
       event.deltaMode !== 0 ||
-      event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
-      event.shiftKey ||
-      event.buttons
-    ) {
-      if (event.ctrlKey || event.buttons) finish();
+      event.shiftKey
+    )
       return;
-    }
     // A zero packet or a transient overlay must not release a moving drag.
     if (!(event.deltaX || event.deltaY)) return;
     const surface = mapSurface(event);
@@ -163,23 +126,21 @@ function panHandler(signal: AbortSignal) {
     // A panorama projects a flat drag onto a sphere. Re-anchor long
     // swipes so the virtual pointer never runs out of horizontal range.
     // The value before "a" varies by location (e.g. 0a, 3a or 76a).
-    const panorama = /,-?\d+(?:\.\d+)?a,\d+(?:\.\d+)?y(?:,|\/|$)/.test(
-      window.location?.pathname ?? '',
-    );
-    if (drag && panorama && Math.abs(drag.x - anchorX) >= window.innerWidth * 0.3) finish();
+    const panorama = /,-?\d+(?:\.\d+)?a,\d+(?:\.\d+)?y(?:,|\/|$)/.test(window.location.pathname);
+    if (drag && panorama && Math.abs(drag.x - drag.anchorX) >= window.innerWidth * 0.3) finish();
     if (!drag) {
       x += event.deltaX;
       y += event.deltaY;
       // Short clicks can trigger Maps' double-click zoom.
       const distance = Math.max(Math.abs(x), Math.abs(y));
       if (distance < 16) return;
-      anchorX = panorama ? window.innerWidth / 2 : event.clientX;
-      anchorY = panorama ? window.innerHeight / 2 : event.clientY;
+      const anchorX = panorama ? window.innerWidth / 2 : event.clientX;
+      const anchorY = panorama ? window.innerHeight / 2 : event.clientY;
       send(surface, 'mousedown', anchorX, anchorY);
       // Maps uses the first move as its origin. Bound that dead zone even
       // when a fast swipe begins with a large packet.
       send(surface, 'mousemove', anchorX - (x * 8) / distance, anchorY - (y * 8) / distance);
-      drag = { surface, x: anchorX - x, y: anchorY - y, timer: 0 };
+      drag = { surface, anchorX, x: anchorX - x, y: anchorY - y, timer: 0 };
       x = y = 0;
     } else {
       window.clearTimeout(drag.timer);
@@ -195,5 +156,8 @@ function panHandler(signal: AbortSignal) {
       current.timer = window.setTimeout(finish, 100);
     }, 80);
   }
-  return { wheel, ignoreHover };
+  return (value: boolean) => {
+    enabled = value;
+    if (!enabled) finish();
+  };
 }

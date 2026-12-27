@@ -3,19 +3,20 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import manifest from '../extension/manifest.json' with { type: 'json' };
 import domains from '../src/sites/google-domains.json' with { type: 'json' };
-import { sites } from '../src/sites/index.ts';
+import { matches as patterns } from '../src/sites/matches.ts';
+import { sites, type SiteId } from '../src/sites/index.ts';
 
 await test('each site has one independent content script with scoped matches', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage']);
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
   assert.equal(manifest.content_scripts.length, Object.keys(sites).length);
-  for (const [id, site] of Object.entries(sites)) {
+  for (const id of Object.keys(sites) as SiteId[]) {
     const path = `content-scripts/${id}.js`;
     const entry = manifest.content_scripts.find((item) => item.js.includes(path));
     assert.ok(entry, path);
     assert.deepEqual(entry.js, [path]);
-    assert.deepEqual([...entry.matches].sort(), [...site.matches].sort());
+    assert.deepEqual(entry.matches.toSorted(), patterns[id].toSorted());
     assert.ok(
       entry.matches.every(
         (match) => match.startsWith('https://') && !match.startsWith('https://*/'),
@@ -25,7 +26,7 @@ await test('each site has one independent content script with scoped matches', (
   }
 });
 await test('Google Maps is limited to Maps URLs and starts before page listeners', () => {
-  const matches = new Set(sites['google-maps'].matches);
+  const matches = new Set(patterns['google-maps']);
   assert.ok(domains.length >= 187);
   for (const name of [
     'google.com',
