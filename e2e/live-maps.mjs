@@ -125,47 +125,82 @@ try {
   await pan('reverse', 0, -2, 32);
   await pan('fast diagonal with cursor drift', 24, -20, 20, true);
   await pan('fast vertical release', 0, 24, 24, true);
-  await page.goto(
-    'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=37.808,-122.4177&heading=10&pitch=0&fov=90',
-    { waitUntil: 'domcontentloaded', timeout: 60000 },
-  );
+  assert.deepEqual(failures, []);
+  await page.goto('https://www.google.com.tw/maps/@25.0337,121.5645,18z?hl=en', {
+    waitUntil: 'domcontentloaded',
+  });
   await sleep(11000);
-  const heading = () => {
-    const view = new URL(page.url()).pathname.split('/@').at(-1).split('/')[0];
-    console.log('Street View', view);
-    const match = view.match(/,([\d.]+)h/);
-    assert.ok(match, 'Expected Street View heading');
-    return Number(match[1]);
-  };
-  let angle = heading();
+  const peg = page
+    .locator('button[aria-label*="Street View"],button[aria-label*="Pegman"],#pegman')
+    .first();
+  const rect = await peg.boundingBox({ timeout: 4000 });
+  console.log('Peg', rect);
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(650, 390, { steps: 20 });
+  await sleep(2000);
+  await page.mouse.up();
+  await sleep(9000);
+
   await page.mouse.move(660, 420);
-  console.log(
-    'Street layers',
-    await page.evaluate(() =>
-      document
-        .elementsFromPoint(660, 420)
-        .slice(0, 5)
-        .map((el) => [el.tagName, el.className]),
-    ),
-  );
-  // Each uninterrupted sweep should go past a half turn. Multiple
-  // short swipes alone miss the projection limit of a single drag.
-  for (const direction of [1, -1]) {
+  // Compass rotation is opposite the camera heading. Sample during the
+  // gesture because Maps updates the URL only after the drag ends.
+  const compass = page.locator('[aria-valuenow][style*="rotate("]').first();
+  const read = async () => {
+    const value = await compass.getAttribute('aria-valuenow', { timeout: 4000 });
+    assert.ok(value);
+    return Number(value);
+  };
+
+  await page.setViewportSize({ width: 1806, height: 1010 });
+  await sleep(2000);
+  await page.mouse.move(900, 501);
+  const tail = [56, 48, 40, 32, 24, 20, 16, 12, 9, 7, 5, 4, 3, 2, 1, 1];
+  await page.evaluate(() => {
+    window.events = [];
+    for (const name of ['mousedown', 'mousemove', 'mouseup'])
+      document.addEventListener(name, (e) => window.events.push([name, e.clientX]), true);
+  });
+  // Keep the loaded panorama and change only the camera altitude in the URL.
+  const original = page.url();
+  for (const mode of [1, -1]) {
+    const variant = original.replace(/,\d+a,/, ',76a,');
+    assert.match(variant, /,76a,75y,/);
+    await page.evaluate((url) => history.replaceState(history.state, '', url), variant);
+
+    await page.evaluate(() => {
+      window.events = [];
+    });
+    let previous = await read();
+    const steps = [];
     let total = 0;
-    for (let i = 0; i < 2; i++) {
-      for (let j = 0; j < 72; j++) await page.mouse.wheel(direction * 32, 0);
-      await sleep(2500);
-      const current = heading();
-      const degrees = ((current - angle) * direction + 360) % 360;
-      total += degrees;
-      console.log('Street rotation', direction, degrees, total);
-      assert.ok(degrees > 180 && degrees < 300, 'Expected continuous rotation past 180 degrees');
-      angle = current;
+    const sample = async () => {
+      const current = await read();
+      const delta = ((previous - current + 540) % 360) - 180;
+      total += delta;
+      steps.push(delta);
+      previous = current;
+    };
+    for (let i = 1; i <= 144; i++) {
+      await page.mouse.wheel((i <= 80 ? 48 : 96) * mode, 0);
+      if (i % 8 === 0) await sample();
     }
-    assert.ok(total > 360, 'Expected a full turn');
+    for (const x of tail) await page.mouse.wheel(x * mode, 0);
+    await sleep(700);
+    await sample();
+    const info = await page.evaluate(() => ({
+      downs: window.events.filter((e) => e[0] === 'mousedown').length,
+      last: window.events.slice(-4),
+      moves: window.events.filter((e) => e[0] === 'mousemove').length,
+    }));
+    console.log('Trace', JSON.stringify({ mode, steps, total, info }));
+    assert.ok(info.downs > 1, 'Street View never re-anchored');
+    assert.ok(
+      steps.every((step) => step * mode > 0 && Math.abs(step) < 120),
+      'Rotation stalled or reversed',
+    );
+    assert.ok(total * mode > 360, 'Expected a full turn in one sweep');
   }
-  assert.deepEqual(failures, [], 'Expected panning without zoom after map initialization');
-  console.log('PASS: real Maps displacement, direction and zoom');
 } finally {
   await context.close();
 }

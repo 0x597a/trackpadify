@@ -123,6 +123,63 @@ try {
       60 * dx,
     );
   }
+  // Keep the scene and the input identical. A different camera altitude
+  // must not turn a continuous swipe into one unbounded planar drag.
+  await page.setViewportSize({ width: 1806, height: 1010 });
+  const reference = new Map();
+  for (const altitude of ['3', '76', '0', '121.5']) {
+    await page.goto('https://www.google.com.tw/maps/@25,121,' + altitude + 'a,75y,237.02h,90t/');
+    const paths = await page.evaluate(async () => {
+      const paths = [];
+      const surface = document.querySelector('#overlay');
+      const packets = [
+        ...Array(80).fill(48),
+        ...Array(64).fill(96),
+        56,
+        48,
+        40,
+        32,
+        24,
+        20,
+        16,
+        12,
+        9,
+        7,
+        5,
+        4,
+        3,
+        2,
+        1,
+        1,
+      ];
+      for (const direction of [1, -1]) {
+        window.trace = [];
+        for (const dx of packets)
+          surface.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaX: dx * direction,
+              clientX: 510,
+              clientY: 350,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        paths.push(window.trace);
+      }
+      return paths;
+    });
+    for (const [index, path] of paths.entries()) {
+      assert.ok(
+        path.every(([type, x]) => type !== 'wheel' && x > 0 && x < 1806),
+        altitude + 'a escaped viewport',
+      );
+      assert.equal(path.filter(([type]) => type === 'mousedown').length, 18);
+      assert.equal(path.at(-1)[0], 'mouseup');
+      if (altitude === '3') reference.set(index, path);
+      else assert.deepEqual(path, reference.get(index), altitude + 'a changed the drag path');
+    }
+  }
   await page.goto('https://www.google.com.tw/search?q=maps');
   await page.mouse.move(350, 350);
   await page.mouse.wheel(0, 90);
