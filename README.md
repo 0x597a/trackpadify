@@ -21,7 +21,7 @@ Gestures are enabled by default. To change a site setting, open `chrome://extens
 
 Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-based wheels may pan too. Small movements accumulate until one axis reaches 16 pixels to avoid accidental double-click zoom. Shorter gestures can be ignored.
 
-The content script runs on www.google.com/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
+The content script runs on www.google.com/maps/, www.google.com.tw/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
 
 ## Development
 

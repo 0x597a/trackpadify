@@ -26,6 +26,7 @@ await test('each site has one independent content script with scoped matches', (
 await test('Google Maps is limited to Maps URLs and starts before page listeners', () => {
   assert.deepEqual(sites['google-maps'].matches, [
     'https://www.google.com/maps/*',
+    'https://www.google.com.tw/maps/*',
     'https://maps.google.com/*',
   ]);
   assert.equal(
