@@ -135,7 +135,7 @@ await test('diagonal pan', async () =>
     'prevent',
     'stop',
     ['mousedown', 100, 100, 1],
-    ['mousemove', 88, 104, 1],
+    ['mousemove', 92, 103, 1],
     ['mousemove', 76, 108, 1],
     ['mousemove', 76, 108, 1],
     ['mouseup', 76, 108, 0],

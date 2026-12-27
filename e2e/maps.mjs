@@ -94,7 +94,7 @@ try {
     const path = await page.evaluate(() => window.trace.filter((e) => e[0] !== 'wheel'));
     assert.ok(
       path.every((e, i) => !i || e[1] <= path[i - 1][1]),
-      'cursor pulled map backwards',
+      'cursor pulled map backwards ' + JSON.stringify(path),
     );
     assert.deepEqual(path.at(-1), ['mouseup', 110, 350]);
     await page.mouse.move(80, 100);
@@ -103,6 +103,25 @@ try {
       timeout: 3000,
     });
     console.log('panning and sidebar OK', url);
+  }
+  await page.goto('https://www.google.com.tw/maps/@25,121,3a,90y,10h,90t/');
+  await page.mouse.move(510, 350);
+  for (const dx of [32, -32]) {
+    await page.evaluate(() => {
+      window.trace = [];
+    });
+    for (let i = 0; i < 60; i++) await page.mouse.wheel(dx, 0);
+    await page.waitForFunction(() => window.trace.at(-1)?.[0] === 'mouseup');
+    const trace = await page.evaluate(() => window.trace);
+    const starts = trace.filter((e) => e[0] === 'mousedown');
+    const ends = trace.filter((e) => e[0] === 'mouseup');
+    assert.equal(starts.length, 5);
+    assert.equal(starts.length, ends.length);
+    assert.ok(trace.every(([type, x]) => type !== 'wheel' && x > 0 && x < 1280));
+    assert.equal(
+      ends.reduce((sum, e, i) => sum + starts[i][1] - e[1], 0),
+      60 * dx,
+    );
   }
   await page.goto('https://www.google.com.tw/search?q=maps');
   await page.mouse.move(350, 350);
