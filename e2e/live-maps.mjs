@@ -148,21 +148,22 @@ try {
         .map((el) => [el.tagName, el.className]),
     ),
   );
-  for (let i = 0; i < 160; i++) await page.mouse.wheel(32, 0);
-  await sleep(2500);
-  console.log('Street continuous', angle, heading());
-  angle = heading();
-  let total = 0;
-  for (let i = 0; i < 8; i++) {
-    for (let j = 0; j < 20; j++) await page.mouse.wheel(32, 0);
-    await sleep(1900);
-    const current = heading();
-    const delta = ((current - angle + 540) % 360) - 180;
-    total += delta;
-    console.log('Street rotation', delta, total);
-    angle = current;
+  // Each uninterrupted sweep should go past a half turn. Multiple
+  // short swipes alone miss the projection limit of a single drag.
+  for (const direction of [1, -1]) {
+    let total = 0;
+    for (let i = 0; i < 2; i++) {
+      for (let j = 0; j < 72; j++) await page.mouse.wheel(direction * 32, 0);
+      await sleep(2500);
+      const current = heading();
+      const degrees = ((current - angle) * direction + 360) % 360;
+      total += degrees;
+      console.log('Street rotation', direction, degrees, total);
+      assert.ok(degrees > 180 && degrees < 300, 'Expected continuous rotation past 180 degrees');
+      angle = current;
+    }
+    assert.ok(total > 360, 'Expected a full turn');
   }
-  assert.ok(Math.abs(total) > 360, 'Expected a full rotation');
   assert.deepEqual(failures, [], 'Expected panning without zoom after map initialization');
   console.log('PASS: real Maps displacement, direction and zoom');
 } finally {

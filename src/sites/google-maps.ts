@@ -162,7 +162,7 @@ function panHandler(signal: AbortSignal) {
     last = event.timeStamp;
     // A panorama projects a flat drag onto a sphere. Re-anchor long
     // swipes so the virtual pointer never runs out of horizontal range.
-    const panorama = /,3a(?:,|\/|$)/.test(window.location?.pathname ?? '');
+    const panorama = /,[03]a,[\d.]+y/.test(window.location?.pathname ?? '');
     if (drag && panorama && Math.abs(drag.x - anchorX) >= window.innerWidth * 0.3) finish();
     if (!drag) {
       x += event.deltaX;
