@@ -2,9 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { readFileSync } from 'node:fs';
-import manifest from '../extension/manifest.json' with { type: 'json' };
 
-const script = readFileSync('extension/maps.js', 'utf8');
+const script = readFileSync('extension/content-scripts/google-maps.js', 'utf8');
 type Input = Partial<
   Pick<
     WheelEvent,
@@ -19,7 +18,10 @@ type Input = Partial<
   >
 > & { target?: object };
 
-function wheel(overrides: Input | Input[]) {
+type Changes = Record<string, { newValue?: boolean }>;
+async function harness(enabled = true, beforeRead?: Changes) {
+  let notify: ((changes: Changes) => void) | undefined;
+  let mounts = 0;
   let handler: ((event: object) => void) | undefined;
   let timer: (() => void) | undefined;
   const events: (string | [string, number, number, number])[] = [];
@@ -31,9 +33,34 @@ function wheel(overrides: Input | Input[]) {
       events.push([e.type, e.clientX, e.clientY, e.buttons]);
     }
   }
-  runInNewContext(script, {
+  await runInNewContext(script, {
+    Event,
+    CustomEvent,
+    AbortController,
+    document: new EventTarget(),
+    chrome: {
+      runtime: { id: 'test' },
+      storage: {
+        local: {
+          get(key: string) {
+            if (beforeRead) notify?.(beforeRead);
+            return Promise.resolve({ [key]: enabled });
+          },
+          onChanged: {
+            addListener(fn: (changes: Changes) => void) {
+              notify = fn;
+            },
+            removeListener() {
+              notify = undefined;
+            },
+          },
+        },
+      },
+    },
+
     Element: Surface,
     window: {
+      postMessage() {},
       addEventListener(
         type: string,
         fn: (event: object) => void,
@@ -41,7 +68,11 @@ function wheel(overrides: Input | Input[]) {
       ) {
         if (type !== 'wheel') return;
         assert.equal(options.passive, false);
+        mounts++;
         handler = fn;
+        options.signal?.addEventListener('abort', () => {
+          handler = undefined;
+        });
       },
       setTimeout(fn: () => void) {
         timer = fn;
@@ -57,30 +88,46 @@ function wheel(overrides: Input | Input[]) {
       }
     },
   });
-  assert.ok(handler);
-  for (const input of [overrides].flat())
-    handler({
-      target: new Surface(),
-      timeStamp: 0,
-      cancelable: true,
-      deltaMode: 0,
-      deltaX: 24,
-      deltaY: -8,
-      clientX: 100,
-      clientY: 100,
-      preventDefault() {
-        events.push('prevent');
-      },
-      stopImmediatePropagation() {
-        events.push('stop');
-      },
-      ...input,
-    });
-  timer?.();
-  return events;
+  assert.ok(notify);
+  return {
+    notify,
+    get handler() {
+      return handler;
+    },
+    get mounts() {
+      return mounts;
+    },
+    events,
+    wheel(overrides: Input | Input[], finish = true) {
+      assert.ok(handler);
+      for (const input of [overrides].flat())
+        handler({
+          target: new Surface(),
+          timeStamp: 0,
+          cancelable: true,
+          deltaMode: 0,
+          deltaX: 24,
+          deltaY: -8,
+          clientX: 100,
+          clientY: 100,
+          preventDefault() {
+            events.push('prevent');
+          },
+          stopImmediatePropagation() {
+            events.push('stop');
+          },
+          ...input,
+        });
+      if (finish) timer?.();
+      return events;
+    },
+  };
 }
-await test('diagonal pan', () =>
-  assert.deepEqual(wheel({}), [
+async function wheel(input: Input | Input[]) {
+  return (await harness()).wheel(input);
+}
+await test('diagonal pan', async () =>
+  assert.deepEqual(await wheel({}), [
     'prevent',
     'stop',
     ['mousedown', 100, 100, 1],
@@ -97,10 +144,10 @@ for (const [name, value] of Object.entries({
   locked: { cancelable: false },
   idle: { deltaX: 0, deltaY: 0 },
 }))
-  await test(name, () => assert.deepEqual(wheel(value), []));
+  await test(name, async () => assert.deepEqual(await wheel(value), []));
 
-await test('small deltas produce one drag instead of repeated clicks', () => {
-  const events = wheel(
+await test('small deltas produce one drag instead of repeated clicks', async () => {
+  const events = await wheel(
     Array.from({ length: 8 }, (_, i) => ({ deltaX: 2, deltaY: 0, timeStamp: 10 * i })),
   );
   assert.deepEqual(events.filter(Array.isArray), [
@@ -110,31 +157,39 @@ await test('small deltas produce one drag instead of repeated clicks', () => {
     ['mouseup', 84, 100, 0],
   ]);
 });
-await test('discard residual movement between gestures', () => {
+await test('discard residual movement between gestures', async () => {
   assert.equal(
-    wheel([0, 400].map((timeStamp) => ({ timeStamp, deltaX: 10, deltaY: 0 }))).filter(Array.isArray)
-      .length,
+    (await wheel([0, 400].map((timeStamp) => ({ timeStamp, deltaX: 10, deltaY: 0 })))).filter(
+      Array.isArray,
+    ).length,
     0,
   );
 });
 
-await test('Manifest V3 loads only the tested Maps script at document start', () => {
-  assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.content_scripts, [
-    {
-      matches: ['https://www.google.com/maps/*', 'https://maps.google.com/*'],
-      js: ['maps.js'],
-      run_at: 'document_start',
-    },
-  ]);
-  assert.equal(Object.hasOwn(manifest, 'permissions'), false);
-  assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
-});
-
-await test('a second drag releases the previous one first', () => {
-  const events = wheel([{ deltaX: 40 }, { deltaX: 80 }]).filter(Array.isArray);
+await test('a second drag releases the previous one first', async () => {
+  const events = (await wheel([{ deltaX: 40 }, { deltaX: 80 }])).filter(Array.isArray);
   assert.equal(events.length, 8);
   assert.deepEqual(events[3], ['mouseup', 60, 108, 0]);
   assert.deepEqual(events[4], ['mousedown', 100, 100, 1]);
   assert.deepEqual(events[7], ['mouseup', 20, 108, 0]);
+});
+
+await test('site changes are isolated, reversible and never attach twice', async () => {
+  const h = await harness(false);
+  assert.equal(h.handler, undefined);
+  h.notify({ 'enabled:other': { newValue: true } });
+  assert.equal(h.handler, undefined);
+  h.notify({ 'enabled:google-maps': { newValue: true } });
+  h.notify({ 'enabled:google-maps': { newValue: true } });
+  assert.equal(h.mounts, 1);
+  h.wheel({}, false);
+  h.notify({ 'enabled:google-maps': { newValue: false } });
+  assert.equal(h.handler, undefined);
+  assert.deepEqual(h.events.at(-1), ['mouseup', 76, 108, 0]);
+  h.notify({ 'enabled:google-maps': {} });
+  assert.equal(h.mounts, 2);
+});
+await test('a stale initial read cannot re-enable a disabled site', async () => {
+  const h = await harness(true, { 'enabled:google-maps': { newValue: false } });
+  assert.equal(h.mounts, 0);
 });

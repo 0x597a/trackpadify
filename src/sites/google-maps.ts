@@ -1,5 +1,5 @@
 // Google Maps renders either a canvas or a temporary tile overlay.
-(() => {
+export function mountMaps(signal: AbortSignal) {
   let x = 0,
     y = 0,
     last = -Infinity;
@@ -10,13 +10,14 @@
     release.up();
     release = undefined;
   };
-  window.addEventListener('blur', finish);
+  signal.addEventListener('abort', finish, { once: true });
+  window.addEventListener('blur', finish, { signal });
   window.addEventListener(
     'mousedown',
     (e) => {
       if (e.isTrusted) finish();
     },
-    true,
+    { capture: true, signal },
   );
   window.addEventListener(
     'wheel',
@@ -69,6 +70,6 @@
       release = { up: () => drag('mouseup', 1, 0), timer: window.setTimeout(finish, 140) };
       x = y = 0;
     },
-    { capture: true, passive: false },
+    { capture: true, passive: false, signal },
   );
-})();
+}

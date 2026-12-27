@@ -28,4 +28,6 @@ jobs:
           fi
       - run: pnpm check
       - name: Verify the committed extension matches the build
-        run: git diff --exit-code -- extension/
+        run: |
+          git diff --exit-code -- extension/
+          test -z "$(git ls-files --others --exclude-standard -- extension/)"

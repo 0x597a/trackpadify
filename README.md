@@ -1,6 +1,6 @@
 # Trackpadify
 
-Pan Google Maps with two-finger scrolling in Chrome.
+Trackpad gestures for Chrome, one site at a time. Google Maps is the first supported site.
 
 ## Install
 
@@ -11,13 +11,17 @@ Pan Google Maps with two-finger scrolling in Chrome.
 
 ## Controls
 
+Click the Trackpadify toolbar icon to switch a site on or off. Changes apply to open tabs immediately. Sites are enabled by default.
+
+### Google Maps
+
 - Scroll horizontally, vertically or diagonally over the map to pan.
 - Pinch and Ctrl+scroll pass through to Maps. You can also zoom with the + and − buttons.
 - Scrolling over the results panel keeps its normal behavior.
 
 Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-based wheels may pan too. Small movements accumulate until one axis reaches 16 pixels to avoid accidental double-click zoom. Shorter gestures can be ignored.
 
-The content script runs on www.google.com/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. It does not store or transmit data.
+The content script runs on www.google.com/maps/ and maps.google.com. It uses the map's current canvas and tile selectors, which can change when Google updates Maps. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
 
 ## Development
 
@@ -28,20 +32,30 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-Edit `src/maps.ts` and run `pnpm dev` to rebuild on save. Reload the extension at `chrome://extensions` and refresh Maps to pick up changes.
+Run `pnpm dev` to start WXT with Vite and a development browser. Edit `src/sites/google-maps.ts` to change Maps gestures. For a manually installed copy, run `pnpm build`, reload the extension at `chrome://extensions` and refresh Maps.
 
-| Command          | Purpose                                                      |
-| ---------------- | ------------------------------------------------------------ |
-| `pnpm build`     | Compile TypeScript to the Chrome content script              |
-| `pnpm test`      | Rebuild and test the compiled script with Node's test runner |
-| `pnpm typecheck` | Check source and test types                                  |
-| `pnpm lint`      | Run type-aware Oxlint                                        |
-| `pnpm format`    | Format the project with Oxfmt                                |
-| `pnpm check`     | Check formatting, types and lint rules, then build and test  |
+| Command          | Purpose                                                          |
+| ---------------- | ---------------------------------------------------------------- |
+| `pnpm build`     | Build Chrome MV3 and refresh the installable `extension/` folder |
+| `pnpm zip`       | Package the Chrome extension in `.output/`                       |
+| `pnpm test`      | Rebuild and test the compiled script with Node's test runner     |
+| `pnpm typecheck` | Check source and test types                                      |
+| `pnpm lint`      | Run type-aware Oxlint                                            |
+| `pnpm format`    | Format the project with Oxfmt                                    |
+| `pnpm check`     | Check formatting, types and lint rules, then build and test      |
 
-Commit the generated `extension/maps.js` alongside source changes so the repository ZIP stays installable. CI checks for differences after rebuilding.
+Commit the generated `extension/` folder alongside source changes so the repository ZIP stays installable. CI checks for differences after rebuilding.
 
 For a browser check, open a map at a known zoom, pan in each direction and verify the center changes while the zoom stays fixed. Repeat with slow, small movements. Check pinch zoom and scrolling a search results list separately.
+
+## Add a site
+
+1. Add a stable ID, display name and narrow HTTPS match patterns to `src/sites/index.ts`. The popup uses this list and the ID identifies the saved preference.
+2. Write the handler in `src/sites/<id>.ts`. Accept an `AbortSignal`, pass it to event listeners and clean up timers or active gestures on abort.
+3. Add `src/entrypoints/<id>.content.ts` following the Google Maps example. Use the same ID in the filename, match lookup and `watchSite` call. Import only that site's handler. WXT generates the manifest and bundles each entry separately.
+4. Add `tests/<id>.test.ts`, run `pnpm check` and confirm the new site toggles independently. The manifest test checks every registered site's bundle and match patterns.
+
+Keep selectors and gesture handling inside the site module until another site needs the same logic. Shared preference handling lives in `src/core/site.ts`.
 
 ## Commits
 

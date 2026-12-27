@@ -2,5 +2,5 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "oxc", "unicorn"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["extension/maps.js"]
+  "ignorePatterns": ["extension/**"]
 }
