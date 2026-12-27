@@ -42,3 +42,9 @@ Edit `src/maps.ts` and run `pnpm dev` to rebuild on save. Reload the extension a
 Commit the generated `extension/maps.js` alongside source changes so the repository ZIP stays installable. CI checks for differences after rebuilding.
 
 For a browser check, open a map at a known zoom, pan in each direction and verify the center changes while the zoom stays fixed. Repeat with slow, small movements. Check pinch zoom and scrolling a search results list separately.
+
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org/), for example `feat(maps): support horizontal panning` or `fix(maps): ignore zoom gestures`.
+
+CI checks commit messages with commitlint. Run `git config --local core.hooksPath .githooks` once per clone to enable the same check before committing locally.
