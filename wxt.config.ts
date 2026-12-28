@@ -10,7 +10,8 @@ export default defineConfig({
     'entrypoints:resolved'(_, entries) {
       for (const entry of entries) {
         if (entry.type !== 'content-script') continue;
-        const patterns = matches[entry.name as SiteId];
+        const patterns =
+          matches[entry.name === 'booking-zoom' ? 'booking' : (entry.name as SiteId)];
         if (!patterns) throw new Error('Missing URL patterns for ' + entry.name);
         entry.options.matches = patterns;
       }

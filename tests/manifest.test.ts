@@ -6,11 +6,11 @@ import domains from '../src/sites/google-domains.json' with { type: 'json' };
 import { matches as patterns } from '../src/sites/matches.ts';
 import { sites, type SiteId } from '../src/sites/index.ts';
 
-await test('each site has one independent content script with scoped matches', () => {
+await test('each site has an isolated content script with scoped matches', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['storage']);
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
-  assert.equal(manifest.content_scripts.length, Object.keys(sites).length);
+  assert.equal(manifest.content_scripts.length, Object.keys(sites).length + 1);
   for (const id of Object.keys(sites) as SiteId[]) {
     const path = `content-scripts/${id}.js`;
     const entry = manifest.content_scripts.find((item) => item.js.includes(path));
@@ -65,6 +65,12 @@ await test('Booking.com is limited to search and property pages', () => {
     item.js.includes('content-scripts/booking.js'),
   );
   assert.equal(entry?.run_at, 'document_start');
+  const zoom = manifest.content_scripts.find((item) =>
+    item.js.includes('content-scripts/booking-zoom.js'),
+  );
+  assert.equal(zoom?.world, 'MAIN');
+  assert.equal(zoom.run_at, 'document_start');
+  assert.deepEqual(zoom.matches, entry.matches);
   assert.deepEqual(entry.matches.toSorted(), [
     'https://www.booking.com/hotel/*',
     'https://www.booking.com/searchresults.*.html*',

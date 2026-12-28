@@ -26,7 +26,7 @@ The extension matches HTTPS Maps paths on Google country domains (for example, `
 
 ### Booking.com
 
-On accommodation search and property pages, scroll with two fingers over the interactive Google map to pan. Pinch or Ctrl+scroll to zoom. The nearby list, map controls and static previews keep their normal behavior. Use the separate Booking.com switch in extension options to disable this integration.
+On accommodation search and property pages, scroll with two fingers over the interactive Google map to pan. Pinch or Ctrl+scroll to zoom smoothly between levels when the map supports fractional zoom. The nearby list, map controls and static previews keep their normal behavior. Use the separate Booking.com switch in extension options to disable this integration.
 
 After updating, approve access to `www.booking.com` if Chrome asks, then reload any open Booking.com tabs.
 

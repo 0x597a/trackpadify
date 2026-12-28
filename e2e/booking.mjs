@@ -16,6 +16,19 @@ await withExtension(async (page) => {
       </div>
       <script>
         window.trace=[];
+        class MVCObject {
+          get(key) { return this[key] }
+          set(key,value) { this[key]=value }
+        }
+        class TestMap extends MVCObject {
+          isFractionalZoomEnabled=false;
+          getDiv() { return document.querySelector('#wrapper') }
+        }
+        window.google={maps:{Map:TestMap}};
+        window.mapInstance=new TestMap();
+        window.addEventListener('wheel',e=>{
+          if(e.ctrlKey) window.fractional=window.mapInstance.get('isFractionalZoomEnabled');
+        });
         for (const type of ['wheel','mousedown','mouseup'])
           window.addEventListener(type,e=>window.trace.push([type,e.clientX,e.clientY]),true);
       </script>`,
@@ -58,6 +71,13 @@ await withExtension(async (page) => {
     await page.keyboard.down('Control');
     assert.deepEqual(await scroll(510, 350), [['wheel', 510, 350]]);
     await page.keyboard.up('Control');
+    assert.equal(await page.evaluate(() => window.fractional), true);
+    assert.equal(
+      await page.evaluate(() => Object.hasOwn(window.google.maps.Map.prototype, 'get')),
+      false,
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event('trackpadify:reset')));
+    assert.equal(await page.evaluate(() => window.mapInstance.isFractionalZoomEnabled), false);
     assert.deepEqual(await scroll(310, 28), [['wheel', 310, 28]]);
     assert.deepEqual(await scroll(90, 120), [['wheel', 90, 120]]);
     await page.waitForFunction(() => document.querySelector('aside').scrollTop > 0);
