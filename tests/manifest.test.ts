@@ -59,3 +59,15 @@ await test('settings open in a separate tab with no toolbar popup', () => {
   assert.ok(existsSync('extension/options.html'));
   assert.equal(existsSync('extension/popup.html'), false);
 });
+
+await test('Booking.com is limited to search and property pages', () => {
+  const entry = manifest.content_scripts.find((item) =>
+    item.js.includes('content-scripts/booking.js'),
+  );
+  assert.equal(entry?.run_at, 'document_start');
+  assert.deepEqual(entry.matches.toSorted(), [
+    'https://www.booking.com/hotel/*',
+    'https://www.booking.com/searchresults.*.html*',
+    'https://www.booking.com/searchresults.html*',
+  ]);
+});

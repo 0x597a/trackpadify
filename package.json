@@ -1,6 +1,6 @@
 {
   "name": "trackpadify",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "format:check": "oxfmt --check",
     "test": "pnpm run build && node --test tests/*.test.ts",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm test",
-    "test:browser": "node e2e/maps.mjs",
+    "test:browser": "node e2e/maps.mjs && node e2e/booking.mjs",
     "test:live": "node e2e/live-maps.mjs",
     "domains:update": "node scripts/update-domains.mjs",
     "zip": "wxt zip"

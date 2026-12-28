@@ -1,6 +1,6 @@
 # Trackpadify
 
-Trackpad gestures for Chrome, one site at a time. Google Maps is the first supported site.
+Trackpad gestures for Chrome, one site at a time. Supports Google Maps and Booking.com.
 
 ## Install
 
@@ -24,6 +24,12 @@ Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-base
 
 The extension matches HTTPS Maps paths on Google country domains (for example, `www.google.com.tw/maps/` and `google.co.uk/maps`) and their dedicated `maps.` subdomains. It leaves Search pages alone. Chrome may ask you to approve additional Google hosts after updating. Reload the extension and refresh any open Maps tabs. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
 
+### Booking.com
+
+On accommodation search and property pages, scroll with two fingers over the interactive Google map to pan. Pinch or Ctrl+scroll to zoom. The nearby list, map controls and static previews keep their normal behavior. Use the separate Booking.com switch in extension options to disable this integration.
+
+After updating, approve access to `www.booking.com` if Chrome asks, then reload any open Booking.com tabs.
+
 ## Development
 
 Use Node.js 26.15.1 (see `.node-version`) and pnpm 12.31.0. The extension has no runtime dependencies.
@@ -33,7 +39,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-Run `pnpm dev` to start WXT with Vite and a development browser. Edit `src/sites/google-maps.ts` to change Maps gestures. For a manually installed copy, run `pnpm build`, reload the extension at `chrome://extensions` and refresh Maps.
+Run `pnpm dev` to start WXT with Vite and a development browser. Site modules in `src/sites/` identify their maps. The shared drag logic lives in `src/core/map-pan.ts`. For a manually installed copy, run `pnpm build`, reload the extension at `chrome://extensions` and refresh Maps.
 
 | Command          | Purpose                                                          |
 | ---------------- | ---------------------------------------------------------------- |
