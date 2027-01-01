@@ -1,6 +1,6 @@
 # Trackpadify
 
-Trackpad gestures for Chrome, one site at a time. Supports Google Maps and Booking.com.
+Trackpad gestures for Chrome, one site at a time. Supports Google Maps, Booking.com and optional embedded Google maps.
 
 ## Install
 
@@ -22,13 +22,24 @@ Gestures are enabled by default. To change a site setting, open `chrome://extens
 
 Chrome can report mouse wheels and trackpads in the same pixel units. Pixel-based wheels may pan too. Small movements accumulate until one axis reaches 16 pixels to avoid accidental double-click zoom. Shorter gestures can be ignored.
 
-The extension matches HTTPS Maps paths on Google country domains (for example, `www.google.com.tw/maps/` and `google.co.uk/maps`) and their dedicated `maps.` subdomains. It leaves Search pages alone. Chrome may ask you to approve additional Google hosts after updating. Reload the extension and refresh any open Maps tabs. The storage permission saves only the on/off preference for each site in Chrome's local storage. The extension sends no data to a server.
+The extension matches HTTPS Maps paths on Google country domains (for example, `www.google.com.tw/maps/` and `google.co.uk/maps`) and their dedicated `maps.` subdomains. It leaves Search pages alone. Chrome may ask you to approve additional Google hosts after updating. Reload the extension and refresh any open Maps tabs. Chrome stores switches and domain rules locally. The extension sends no data to a server.
 
 ### Booking.com
 
 On accommodation search and property pages, scroll with two fingers over the interactive Google map to pan. Pinch or Ctrl+scroll to zoom smoothly between levels when the map supports fractional zoom. The nearby list, map controls and static previews keep their normal behavior. Use the separate Booking.com switch in extension options to disable this integration.
 
 After updating, approve access to `www.booking.com` if Chrome asks, then reload any open Booking.com tabs.
+
+### Google Maps on other sites
+
+Open extension options, turn on **Enable on other sites**, choose a policy and click **Save rules**. Approve Chrome’s optional HTTP and HTTPS site access and refresh existing tabs. Turning this feature off and saving removes the dynamic scripts and their optional access.
+
+- **Blocklist** enables embedded maps except on listed domains.
+- **Allowlist** enables them only on listed domains. An empty allowlist enables none.
+
+Enter the outer website’s domain or URL, one per line. Subdomains match too. The two lists are saved separately. The dedicated Google Maps and Booking.com pages retain their own switches. This policy filters gestures locally. Chrome requests access to all HTTP and HTTPS sites in either mode because a map frame can come from a different origin.
+
+Supports interactive Google Maps JavaScript API maps, including `gmp-map` and accessible HTTP(S) frames. Custom renderers, static images, disabled dragging and browser-restricted pages may not work. Smooth pinch depends on the map exposing fractional zoom.
 
 ## Development
 

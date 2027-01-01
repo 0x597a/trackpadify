@@ -24,8 +24,40 @@
     </header>
     <main>
       <h1>Trackpad gestures</h1>
-      <p>Choose which sites use Trackpadify. Changes apply immediately.</p>
+      <p>These two switches take effect immediately.</p>
       <div id="sites"></div>
+      <h2>Google Maps on other sites</h2>
+      <p>
+        Detect interactive Google maps, including maps inside frames. Google Maps and Booking.com
+        keep their own switches above.
+      </p>
+      <form id="rules">
+        <label>Enable on other sites<input id="enabled" type="checkbox" role="switch" /></label>
+        <div class="fields">
+          <select id="mode" aria-label="Site policy">
+            <option value="block">Blocklist · Enable except on listed sites</option>
+            <option value="allow">Allowlist · Enable only on listed sites</option>
+          </select>
+          <textarea
+            id="domains"
+            rows="4"
+            aria-label="Domains"
+            placeholder="example.com&#10;maps.example.org"
+            spellcheck="false"
+          ></textarea>
+          <small
+            >One domain per line. Subdomains are included. For an embedded map, enter the site you
+            visit.</small
+          >
+          <div class="actions">
+            <output id="status" aria-live="polite"></output><button>Save rules</button>
+          </div>
+        </div>
+      </form>
+      <p>
+        Enabling this feature asks for access to HTTP and HTTPS pages so Trackpadify can detect
+        maps. Rules stay on this device. Refresh open tabs after enabling.
+      </p>
     </main>
     <p role="alert" hidden>Couldn’t access settings. Reload this page and try again.</p>
     <script type="module" src="./main.ts"></script>

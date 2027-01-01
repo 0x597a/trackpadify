@@ -76,3 +76,67 @@ p {
   opacity: 0.8;
   font-size: 14px;
 }
+h2 {
+  margin: 32px 0 6px;
+  font-size: 19px;
+}
+form {
+  background: light-dark(white, #253530);
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+.fields {
+  padding: 0 18px 18px;
+  display: grid;
+  gap: 12px;
+}
+textarea,
+select,
+button {
+  font: inherit;
+  border: 1px solid #85948f88;
+  border-radius: 7px;
+  padding: 10px;
+  background: transparent;
+  color: inherit;
+}
+textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+small {
+  font-size: 13px;
+  opacity: 0.8;
+  line-height: 1.45;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+button {
+  background: var(--accent);
+  color: light-dark(white, #15201e);
+  cursor: pointer;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 10px 16px;
+}
+button:disabled {
+  opacity: 0.6;
+}
+output {
+  font-size: 13px;
+}
+@media (max-width: 460px) {
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

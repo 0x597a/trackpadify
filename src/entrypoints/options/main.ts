@@ -1,3 +1,4 @@
+import { renderRules } from './rules';
 import { sites, type SiteId } from '../../sites/index';
 import { preferenceKey } from '../../core/site';
 
@@ -31,6 +32,6 @@ async function render() {
     list.append(label);
   }
 }
-void render().catch(() => {
+void Promise.all([render(), renderRules()]).catch(() => {
   error.hidden = false;
 });

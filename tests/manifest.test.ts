@@ -8,7 +8,7 @@ import { sites, type SiteId } from '../src/sites/index.ts';
 
 await test('each site has an isolated content script with scoped matches', () => {
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['storage']);
+  assert.deepEqual(manifest.permissions.toSorted(), ['scripting', 'storage']);
   assert.equal(Object.hasOwn(manifest, 'host_permissions'), false);
   assert.equal(manifest.content_scripts.length, Object.keys(sites).length + 1);
   for (const id of Object.keys(sites) as SiteId[]) {
@@ -66,7 +66,7 @@ await test('Booking.com is limited to search and property pages', () => {
   );
   assert.equal(entry?.run_at, 'document_start');
   const zoom = manifest.content_scripts.find((item) =>
-    item.js.includes('content-scripts/booking-zoom.js'),
+    item.js.includes('content-scripts/map-zoom.js'),
   );
   assert.equal(zoom?.world, 'MAIN');
   assert.equal(zoom.run_at, 'document_start');

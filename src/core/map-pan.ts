@@ -15,6 +15,7 @@ export function installMapPan(
     surface.dispatchEvent(
       new MouseEvent(type, {
         bubbles: true,
+        composed: true,
         cancelable: true,
         view: window,
         buttons: type === 'mouseup' ? 0 : 1,
