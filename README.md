@@ -91,3 +91,7 @@ Keep selectors and gesture handling inside the site module until another site ne
 Use [Conventional Commits](https://www.conventionalcommits.org/), for example `feat(maps): support horizontal panning` or `fix(maps): ignore zoom gestures`.
 
 CI checks commit messages with commitlint. Run `git config --local core.hooksPath .githooks` once per clone to enable the same check before committing locally.
+
+## License
+
+[MIT](LICENSE)

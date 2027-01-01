@@ -2,6 +2,7 @@
   "name": "trackpadify",
   "version": "0.4.2",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "wxt build && node scripts/sync-extension.mjs",
