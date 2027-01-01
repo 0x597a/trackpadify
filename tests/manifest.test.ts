@@ -53,11 +53,11 @@ await test('Google Maps is limited to Maps URLs and starts before page listeners
   );
 });
 
-await test('settings open in a separate tab with no toolbar popup', () => {
-  assert.equal(Object.hasOwn(manifest, 'action'), false);
+await test('toolbar opens quick controls and full settings remain a separate tab', () => {
+  assert.equal(manifest.action.default_popup, 'popup.html');
   assert.deepEqual(manifest.options_ui, { page: 'options.html', open_in_tab: true });
   assert.ok(existsSync('extension/options.html'));
-  assert.equal(existsSync('extension/popup.html'), false);
+  assert.equal(existsSync('extension/popup.html'), true);
 });
 
 await test('Booking.com is limited to search and property pages', () => {

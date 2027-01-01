@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trackpadify</title>
+    <link rel="stylesheet" href="../options/style.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header><img src="/icon/32.png" width="23" height="23" alt="" />Trackpadify</header>
+    <main>
+      <label
+        ><span id="name">Current site</span><input id="site" type="checkbox" role="switch" disabled
+      /></label>
+      <p id="status" role="status"></p>
+      <label>Trackpadify enabled<input type="checkbox" role="switch" id="global" disabled /></label>
+    </main>
+    <button id="settings">
+      All settings
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 20 20"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      >
+        <path d="M5 15 15 5M5 5h10v10" />
+      </svg>
+    </button>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

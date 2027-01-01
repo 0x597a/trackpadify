@@ -8,9 +8,9 @@ const storage = chrome.storage.local;
 
 async function render() {
   const ids = Object.keys(sites) as SiteId[];
-  const values = await storage.get(ids.map(preferenceKey));
-  for (const id of ids) {
-    const key = preferenceKey(id);
+  const values = await storage.get(['global', ...ids.map((id) => preferenceKey(id))]);
+  for (const id of ['global', ...ids] as const) {
+    const key = id === 'global' ? 'global' : preferenceKey(id);
     const label = document.createElement('label');
     const toggle = document.createElement('input');
     toggle.type = 'checkbox';
@@ -28,7 +28,10 @@ async function render() {
         toggle.disabled = false;
       }
     });
-    label.append(sites[id], toggle);
+    storage.onChanged.addListener((changes) => {
+      if (changes[key]) toggle.checked = changes[key].newValue !== false;
+    });
+    label.append(id === 'global' ? 'Trackpadify enabled' : sites[id], toggle);
     list.append(label);
   }
 }

@@ -11,7 +11,9 @@ Trackpad gestures for Chrome, one site at a time. Supports Google Maps, Booking.
 
 ## Controls
 
-Gestures are enabled by default. To change a site setting, open `chrome://extensions`, select **Trackpadify → Details → Extension options** and switch the site on or off. Changes apply to open tabs immediately.
+Pin Trackpadify from Chrome’s Extensions menu. Click the toolbar icon to toggle the current integration, pause Trackpadify everywhere, or open **All settings**. Changes apply immediately. Pausing preserves each site’s preference.
+
+The Google Maps switch covers all supported Google domains. Booking.com uses its own switch. On other sites the popup controls the exact hostname of the outer page. Domain rules take precedence. If no content script is available, check optional site access in **All settings** and refresh the tab.
 
 ### Google Maps
 

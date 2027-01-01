@@ -33,7 +33,7 @@ async function harness(enabled = true, beforeRead?: Changes) {
     },
     document: new EventTarget(),
     chrome: {
-      runtime: { id: 'test' },
+      runtime: { id: 'test', onMessage: { addListener() {}, removeListener() {} } },
       storage: {
         local: {
           get(keys: string[]) {
@@ -247,4 +247,18 @@ await test('invalidating the content script releases the drag and detaches liste
   h.wheel({}, false);
   h.invalidate();
   assert.deepEqual(h.events.at(-1), ['mouseup', 76, 108, 0]);
+});
+
+await test('global pause preserves the site switch and releases a drag', async () => {
+  const h = await harness();
+  h.wheel({}, false);
+  h.notify({ global: { newValue: false } });
+  assert.equal(h.events.at(-1)?.[0], 'mouseup');
+  const n = h.events.length;
+  assert.equal(h.wheel({}).length, n);
+  h.notify({ 'enabled:google-maps': { newValue: false } });
+  h.notify({ global: { newValue: true } });
+  assert.equal(h.wheel({}).length, n);
+  h.notify({ 'enabled:google-maps': { newValue: true } });
+  assert.ok(h.wheel({}).length > n);
 });
