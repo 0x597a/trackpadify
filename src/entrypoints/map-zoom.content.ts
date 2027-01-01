@@ -19,12 +19,11 @@ export default defineContentScript({
       surfaces.add(surface);
       changed.add(new WeakRef(map));
     }
-    function reset() {
+    window.addEventListener('trackpadify:reset', () => {
       for (const map of changed) map.deref()?.set(option, false);
       surfaces = new WeakSet();
       changed.clear();
-    }
-    window.addEventListener('trackpadify:reset', reset);
+    });
     window.addEventListener('trackpadify:zoom', ({ target }) => {
       if (!(target instanceof Element) || surfaces.has(target)) return;
       for (const map of changed) if (!map.deref()) changed.delete(map);

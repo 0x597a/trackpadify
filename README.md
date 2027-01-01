@@ -30,16 +30,19 @@ On accommodation search and property pages, scroll with two fingers over the int
 
 After updating, approve access to `www.booking.com` if Chrome asks, then reload any open Booking.com tabs.
 
-### Google Maps on other sites
+On Booking.com, two-finger scrolling over an accommodation marker pans the map. Click a marker to select it. Pinch or Ctrl+scroll to zoom.
 
-Open extension options, turn on **Enable on other sites**, choose a policy and click **Save rules**. Approve Chrome’s optional HTTP and HTTPS site access and refresh existing tabs. Turning this feature off and saving removes the dynamic scripts and their optional access.
+### Embedded Google maps and domain rules
 
-- **Blocklist** enables embedded maps except on listed domains.
-- **Allowlist** enables them only on listed domains. An empty allowlist enables none.
+Enable **Google Maps on other websites** in extension options, select **Save settings**, approve optional HTTP and HTTPS access, and refresh open tabs. Chrome needs access across sites because the map and its parent can have different origins. Disabling this feature and saving removes the dynamic scripts and optional access.
 
-Enter the outer website’s domain or URL, one per line. Subdomains match too. The two lists are saved separately. The dedicated Google Maps and Booking.com pages retain their own switches. This policy filters gestures locally. Chrome requests access to all HTTP and HTTPS sites in either mode because a map frame can come from a different origin.
+- **No list** ignores both lists. This is the default.
+- **Blocklist** excludes listed domains and their subdomains.
+- **Allowlist** includes only listed domains and their subdomains.
 
-Supports interactive Google Maps JavaScript API maps, including `gmp-map` and accessible HTTP(S) frames. Custom renderers, static images, disabled dragging and browser-restricted pages may not work. Smooth pinch depends on the map exposing fractional zoom.
+Enter one domain or URL per line. Use the outer website for embedded frames. The lists are saved separately and also apply to the built-in integrations. A site's own off switch takes precedence.
+
+Interactive Google Maps JavaScript API maps, Google map frames and `gmp-map` elements are supported where accessible. Static images, browser-restricted frames, custom renderers and disabled dragging may not work. Fractional zoom depends on the underlying map.
 
 ## Development
 

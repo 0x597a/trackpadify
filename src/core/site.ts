@@ -1,26 +1,38 @@
 import type { SiteId } from '../sites/index';
-
-export const preferenceKey = (id: SiteId) => `enabled:${id}`;
-
-export function watchSite(id: SiteId, signal: AbortSignal, setEnabled: (enabled: boolean) => void) {
-  const key = preferenceKey(id);
+import { defaults, permitted, type Rules } from './rules';
+export const preferenceKey = (id: SiteId) => 'enabled:' + id;
+export function watchSite(
+  id: SiteId | 'embedded',
+  signal: AbortSignal,
+  setEnabled: (enabled: boolean) => void,
+) {
+  const key = id === 'embedded' ? null : preferenceKey(id);
+  const { hostname, ancestorOrigins } = window.location;
+  const outer = ancestorOrigins?.[ancestorOrigins.length - 1];
+  const host = outer ? (/^https?:/.test(outer) ? new URL(outer).hostname : '') : hostname;
   const storage = chrome.storage.local;
-  // Subscribe first. A pending read must never undo a more recent toggle.
-  let changed = false;
-  function onChange(changes: Record<string, chrome.storage.StorageChange>) {
-    const change = changes[key];
-    if (!change) return;
-    changed = true;
-    setEnabled(change.newValue !== false);
+  const values: Record<string, unknown> = {};
+  function update() {
+    const rules = (values.embedded as Rules | undefined) ?? defaults;
+    const enabled = key ? values[key] !== false : rules.enabled;
+    setEnabled(enabled && permitted(rules, host));
   }
-  storage.onChanged.addListener(onChange);
-  signal.addEventListener('abort', () => storage.onChanged.removeListener(onChange), {
-    once: true,
-  });
+  let ready = false;
+  function change(changes: Record<string, chrome.storage.StorageChange>) {
+    if (!changes.embedded && !(key && changes[key])) return;
+    for (const name of keys) if (changes[name]) values[name] = changes[name].newValue;
+    if (ready) update();
+  }
+  const keys = key ? [key, 'embedded'] : ['embedded'];
+  storage.onChanged.addListener(change);
+  signal.addEventListener('abort', () => storage.onChanged.removeListener(change), { once: true });
   void storage
-    .get(key)
-    .then((values) => {
-      if (!changed && !signal.aborted) setEnabled(values[key] !== false);
+    .get(keys)
+    .then((initial) => {
+      if (signal.aborted) return;
+      for (const name of keys) if (!Object.hasOwn(values, name)) values[name] = initial[name];
+      ready = true;
+      update();
     })
     .catch(console.error);
 }

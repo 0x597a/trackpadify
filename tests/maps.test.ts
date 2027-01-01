@@ -36,9 +36,9 @@ async function harness(enabled = true, beforeRead?: Changes) {
       runtime: { id: 'test' },
       storage: {
         local: {
-          get(key: string) {
+          get(keys: string[]) {
             if (beforeRead) notify?.(beforeRead);
-            return Promise.resolve({ [key]: enabled });
+            return Promise.resolve({ [keys[0]!]: enabled });
           },
           onChanged: {
             addListener(fn: (changes: Changes) => void) {
@@ -54,7 +54,7 @@ async function harness(enabled = true, beforeRead?: Changes) {
 
     Element: Surface,
     window: {
-      location: { pathname: '/maps/' },
+      location: { hostname: 'www.google.com', pathname: '/maps/' },
       postMessage() {},
       addEventListener(
         type: string,

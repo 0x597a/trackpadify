@@ -1,17 +1,10 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { watchSite } from '../core/site';
-import { installEmbedded } from '../core/embedded';
+import { installBooking } from '../sites/booking';
 
 export default defineContentScript({
   runAt: 'document_start',
   main({ signal }) {
-    watchSite(
-      'booking',
-      signal,
-      installEmbedded(
-        signal,
-        '[data-testid="map-wrapper"] .gm-style, [data-testid="map-wrapper-cs"] .gm-style',
-      ),
-    );
+    watchSite('booking', signal, installBooking(signal));
   },
 });

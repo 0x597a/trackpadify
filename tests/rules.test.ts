@@ -1,33 +1,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applies, defaults, parseDomains } from '../src/core/rules.ts';
+import { defaults, domains, permitted } from '../src/core/rules.ts';
 import manifest from '../extension/manifest.json' with { type: 'json' };
 import { existsSync } from 'node:fs';
 
-await test('other sites require opt-in and use optional access', () => {
+await test('other sites need optional Chrome access', () => {
   assert.deepEqual(manifest.optional_host_permissions.toSorted(), ['http://*/*', 'https://*/*']);
   assert.ok(existsSync('extension/embedded.js'));
-  assert.equal(applies(defaults, 'maps.example.org'), false);
+  assert.equal(defaults.enabled, false);
 });
-await test('allow and block lists match domain boundaries and never match an unknown parent', () => {
-  const block = { ...defaults, enabled: true, block: ['example.org'] };
-  const allow = { ...block, mode: 'allow' as const, allow: ['example.org'] };
-  for (const host of ['example.org', 'MAPS.example.org.']) {
-    assert.equal(applies(block, host), false);
-    assert.equal(applies(allow, host), true);
+await test('no list ignores both lists; active rules use hostname boundaries', () => {
+  const both = { ...defaults, block: ['example.org'], allow: ['example.org'] };
+  for (const host of ['example.org', 'MAPS.example.org.', 'notexample.org', 'example.org.test']) {
+    const matches = host === 'example.org' || host === 'MAPS.example.org.';
+    assert.ok(permitted(both, host));
+    assert.equal(permitted({ ...both, mode: 'block' }, host), !matches);
+    assert.equal(permitted({ ...both, mode: 'allow' }, host), matches);
   }
-  for (const host of ['notexample.org', 'example.org.test']) {
-    assert.equal(applies(block, host), true);
-    assert.equal(applies(allow, host), false);
-  }
-  assert.equal(applies(block, ''), false);
-  assert.equal(applies({ ...allow, allow: [] }, 'example.org'), false);
+  assert.equal(permitted({ ...defaults, mode: 'allow' }, 'example.org'), false);
+  assert.equal(permitted(defaults, ''), false);
 });
-await test('pasted URLs normalize, deduplicate and reject ambiguous rules', () => {
-  assert.deepEqual(parseDomains('EXAMPLE.org.\nhttps://example.org/maps,foo.test:8080'), [
+await test('normalizes pasted URLs and rejects ambiguous entries', () => {
+  assert.deepEqual(domains('EXAMPLE.org.\nhttps://example.org/maps,foo.test:8080'), [
     'example.org',
     'foo.test',
   ]);
-  for (const rule of ['*.example.org', 'https://foo@bar.test', 'file:///etc', 'a..test'])
-    assert.throws(() => parseDomains(rule));
+  for (const value of ['*.example.org', 'https://foo@bar.test', 'file:///etc', 'a..test'])
+    assert.throws(() => domains(value));
 });

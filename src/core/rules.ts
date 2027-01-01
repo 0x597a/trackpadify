@@ -1,12 +1,12 @@
-export type Policy = {
+export interface Rules {
   enabled: boolean;
-  mode: 'allow' | 'block';
+  mode: 'off' | 'allow' | 'block';
   allow: string[];
   block: string[];
-};
-export const defaults: Policy = { enabled: false, mode: 'block', allow: [], block: [] };
+}
+export const defaults: Rules = { enabled: false, mode: 'off', allow: [], block: [] };
 
-export function parseDomains(input: string) {
+export function domains(input: string) {
   return [
     ...new Set(
       input
@@ -31,11 +31,12 @@ export function parseDomains(input: string) {
   ];
 }
 
-export function applies(policy: Policy, hostname: string) {
+export function permitted({ mode, allow, block }: Rules, hostname: string) {
   const host = hostname.toLowerCase().replace(/\.$/, '');
-  if (!policy.enabled || !host) return false;
-  const listed = policy[policy.mode].some(
+  if (!host) return false;
+  if (mode === 'off') return true;
+  const listed = (mode === 'allow' ? allow : block).some(
     (domain) => host === domain || host.endsWith('.' + domain),
   );
-  return policy.mode === 'allow' ? listed : !listed;
+  return mode === 'allow' ? listed : !listed;
 }

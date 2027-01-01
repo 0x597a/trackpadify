@@ -8,14 +8,14 @@ await withExtension(async (page) => {
       body: `<!doctype html>
       <style>
         body {margin:0} aside {float:left; width:200px; height:500px; overflow:auto}
-        #map {height:500px} button {position:absolute;top:20px;left:300px}
+        #wrapper{margin-left:200px} #map {height:500px;position:relative} #pin {top:200px;left:200px;width:60px;height:50px} button {position:absolute;top:20px;left:300px}
       </style>
       <div role="dialog" data-testid="map-overlay-container">
         <aside><div style="height:2000px">Results</div></aside>
-        <div id="wrapper"><div class="gm-style"><div id="map"></div><button>Zoom</button></div></div>
+        <div id="wrapper"><div class="preview"><div id="map"><button id="pin" onclick="window.clicked=true"><span data-testid="marker-base">€150</span></button></div><button>Zoom</button></div></div>
       </div>
       <script>
-        window.trace=[];
+        window.trace=[];window.addEventListener("mousedown",e=>window.downTarget=e.target.id,true);
         class MVCObject {
           get(key) { return this[key] }
           set(key,value) { this[key]=value }
@@ -58,6 +58,7 @@ await withExtension(async (page) => {
     // Booking mounts the interactive map only after the dialog opens.
     await page.locator('#wrapper').evaluate((el, id) => {
       el.dataset.testid = id;
+      el.firstElementChild.className = 'gm-style';
     }, wrapper ?? 'map-wrapper');
     if (!wrapper) {
       assert.deepEqual(await scroll(510, 350), [['wheel', 510, 350]]);
@@ -68,6 +69,17 @@ await withExtension(async (page) => {
       ['mouseup', 462, 326],
     ];
     assert.deepEqual(await scroll(510, 350), drag, path);
+    assert.deepEqual(
+      await scroll(430, 225),
+      [
+        ['mousedown', 430, 225],
+        ['mouseup', 382, 201],
+      ],
+      'wheel over property button pans',
+    );
+    assert.equal(await page.evaluate(() => window.downTarget), 'map');
+    await page.locator('#pin').click();
+    assert.equal(await page.evaluate(() => window.clicked), true);
     await page.keyboard.down('Control');
     assert.deepEqual(await scroll(510, 350), [['wheel', 510, 350]]);
     await page.keyboard.up('Control');
